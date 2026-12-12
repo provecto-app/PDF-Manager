@@ -21,6 +21,10 @@ momento del alta.
 *Apps y juegos → Nueva aplicación.* Reserva el nombre con el que saldrá en la tienda. Si «PDF Manager» ya está
 cogido, prueba con «PDF Manager by Provecto». El nombre queda reservado durante unos meses mientras preparas el envío.
 
+El nombre reservado es **«PDF Manager | Provecto»**. El `DisplayName` de
+[`AppxManifest.template.xml`](AppxManifest.template.xml) tiene que coincidir exactamente con él: si cambias el
+nombre en Partner Center, cámbialo también ahí. En los mosaicos del menú Inicio sale el nombre corto, «PDF Manager».
+
 ## 3. Identidad del producto
 
 *Tu app → Administración del producto → Identidad del producto.* Copia estos tres valores en

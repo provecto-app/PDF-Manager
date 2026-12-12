@@ -1,6 +1,6 @@
 {
-  "_ayuda": "Copia aquí los datos de Partner Center > tu app > Administración del producto > Identidad del producto. Ver msix/README.md.",
-  "IdentityName": "PEGA-AQUI.Package/Identity/Name",
-  "Publisher": "CN=PEGA-AQUI-Package/Identity/Publisher",
-  "PublisherDisplayName": "PEGA-AQUI-Package/Properties/PublisherDisplayName"
+  "_ayuda": "Datos de Partner Center > PDF Manager | Provecto > Identidad del producto. Ver msix/README.md.",
+  "IdentityName": "Provecto.app.PDFManagerProvecto",
+  "Publisher": "CN=F4AD5AEC-A136-4BCE-A1CB-8569155622EE",
+  "PublisherDisplayName": "Provecto.app"
 }
