@@ -1,0 +1,6 @@
+{
+  "_ayuda": "Copia aquí los datos de Partner Center > tu app > Administración del producto > Identidad del producto. Ver msix/README.md.",
+  "IdentityName": "PEGA-AQUI.Package/Identity/Name",
+  "Publisher": "CN=PEGA-AQUI-Package/Identity/Publisher",
+  "PublisherDisplayName": "PEGA-AQUI-Package/Properties/PublisherDisplayName"
+}

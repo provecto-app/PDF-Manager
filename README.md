@@ -26,6 +26,9 @@ pyinstaller PDF.spec --noconfirm
 
 El resultado queda en `dist/PDFManager/`.
 
+Para el instalador de Windows (Inno Setup), ver [`installer.iss`](installer.iss). Para publicar en la
+**Microsoft Store** (paquete MSIX), ver [`msix/README.md`](msix/README.md).
+
 ## Conexiones a internet
 
 Tus PDF no salen nunca del ordenador. La aplicación solo se conecta a internet para lo que pidas tú, y siempre

@@ -176,5 +176,5 @@ def test_no_update_check_offline_or_from_store(monkeypatch):
     net.set_offline(True)
     assert updates.check(force=True) is None
     net.set_offline(False)
-    monkeypatch.setattr(sys, "executable", r"C:\Program Files\WindowsApps\Provecto.PDFManager\PDFManager.exe")
+    monkeypatch.setattr(updates.appinfo, "is_store_package", lambda: True)   # la Store ya actualiza sola
     assert updates.check(force=True) is None

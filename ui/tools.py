@@ -3,8 +3,8 @@
 import os
 from pathlib import Path
 
-from PySide6.QtCore import Qt, QTimer
-from PySide6.QtGui import QPixmap, QIcon, QImage, QPainter, QColor, QPen
+from PySide6.QtCore import Qt, QTimer, QUrl
+from PySide6.QtGui import QPixmap, QIcon, QImage, QPainter, QColor, QPen, QDesktopServices
 from PySide6.QtWidgets import (
     QWidget,
     QLabel,
@@ -34,6 +34,7 @@ from PySide6.QtWidgets import (
 )
 
 from PySide6.QtWidgets import QPlainTextEdit, QScrollArea
+import appinfo
 import pdf_tools as ptl
 import photo_fix as pf
 from theme import TEXT, TEXT_SOFT
@@ -44,6 +45,8 @@ if TYPE_CHECKING:
 from ui.common import ICON_DARK, _ToolJob, _btn, _human_size, _save_btn, ask_scope
 from ui.ocr import OcrPagesPanel, OcrReviewDialog
 from ui.widgets import BackHeader
+
+LIBREOFFICE_DOWNLOAD_PAGE = "https://www.libreoffice.org/download/download-libreoffice/"
 
 
 class ToolPreview(QFrame):
@@ -1083,6 +1086,13 @@ class ToolsPage(QWidget):
         """Pide permiso, descarga el instalador oficial de LibreOffice y lo abre: la instalación la termina el
         usuario en la ventana del propio instalador (no se instala nada en silencio)."""
         if self._job is not None and self._job.isRunning():
+            return
+        if appinfo.is_store_package():
+            # Las apps de la Store no deben descargar y abrir instaladores: se abre la página oficial
+            QDesktopServices.openUrl(QUrl(LIBREOFFICE_DOWNLOAD_PAGE))
+            QMessageBox.information(self, tr("Instalar LibreOffice"),
+                                    tr("Se ha abierto la página oficial de LibreOffice en tu navegador. Cuando lo "
+                                       "hayas instalado, vuelve aquí y pulsa «Ya lo instalé: comprobar»."))
             return
         try:
             info = ptl.libreoffice_installer_info()

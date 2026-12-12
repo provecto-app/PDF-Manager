@@ -28,6 +28,7 @@ from PySide6.QtWidgets import (
     QProgressBar,
 )
 
+import appinfo
 import backend as be
 import icons as ic
 import winfonts
@@ -159,6 +160,9 @@ class FontDownloadDialog(QDialog):
         self.opt_app.setChecked(True)
         lay.addWidget(self.opt_app)
         lay.addWidget(self.opt_win)
+        if appinfo.is_store_package():          # en la Store Windows aísla el registro: otras apps no las verían
+            self.opt_app.setVisible(False)
+            self.opt_win.setVisible(False)
 
         self.status = QLabel("")
         self.status.setObjectName("Hint")

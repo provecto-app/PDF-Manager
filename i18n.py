@@ -1297,6 +1297,9 @@ TR = {
             'Internet connection allowed.',
         '✨ Hay una versión nueva de PDF Manager: {version}. Se instala encima de la actual y conserva tus ajustes.':
             '✨ A new version of PDF Manager is available: {version}. It installs over the current one and keeps your settings.',
+        # Versión de la Microsoft Store
+        'Se ha abierto la página oficial de LibreOffice en tu navegador. Cuando lo hayas instalado, vuelve aquí y pulsa «Ya lo instalé: comprobar».':
+            'The official LibreOffice page has opened in your browser. Once you have installed it, come back here and click “I already installed it: check”.',
     },
     "pt": {
         "Buscar una función… (p. ej. «firmar», «formulario», «numerar»)":
@@ -2545,6 +2548,9 @@ TR = {
             'Conexão com a internet permitida.',
         '✨ Hay una versión nueva de PDF Manager: {version}. Se instala encima de la actual y conserva tus ajustes.':
             '✨ Há uma nova versão do PDF Manager: {version}. Ela é instalada sobre a atual e mantém suas configurações.',
+        # Versión de la Microsoft Store
+        'Se ha abierto la página oficial de LibreOffice en tu navegador. Cuando lo hayas instalado, vuelve aquí y pulsa «Ya lo instalé: comprobar».':
+            'A página oficial do LibreOffice foi aberta no seu navegador. Depois de instalá-lo, volte aqui e clique em “Já instalei: verificar”.',
     },
 }
 

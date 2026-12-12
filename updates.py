@@ -39,7 +39,7 @@ def parse_version(text: str) -> tuple:
 
 
 def from_store() -> bool:
-    return "\\WindowsApps\\" in (sys.executable or "")
+    return appinfo.is_store_package()
 
 
 def should_check(force: bool = False) -> bool:
