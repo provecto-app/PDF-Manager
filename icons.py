@@ -3,8 +3,10 @@
 pocas formas simples por icono para que no se deformen a tamaño pequeño)
 para sustituir los emojis de Windows por algo consistente con la paleta
 Provecto. Sin dependencias externas (sin QtSvg, sin archivos .png)."""
+import math
+
 from PySide6.QtCore import Qt, QPointF, QRectF
-from PySide6.QtGui import QPixmap, QPainter, QPen, QColor, QIcon, QPainterPath, QPolygonF
+from PySide6.QtGui import QPixmap, QPainter, QPen, QColor, QIcon, QPainterPath, QPolygonF, QTransform
 
 _CACHE: dict[tuple, QIcon] = {}
 
@@ -137,17 +139,105 @@ def _help(p, s):
     p.drawEllipse(QRectF(s * 0.5 - s * 0.055, s * 0.67, s * 0.11, s * 0.11))
 
 
+def _scissors_parts(s_open_deg, blade_len, blade_w, ring_r, ring_gap, ring_back):
+    """Tijeras abiertas en unidades (tornillo en 0,0; puntas hacia +x): (anillos, hojas, tornillo).
+    Las piezas de las hojas se UNEN (united): con el relleno par-impar por defecto, el cruce
+    de las dos hojas quedaría vacío y saldría un rombo en la unión."""
+    rings, blades = QPainterPath(), QPainterPath()
+    half = math.radians(s_open_deg / 2)
+    for sy in (1, -1):
+        rings.addEllipse(QPointF(-ring_back, sy * ring_gap), ring_r[0], ring_r[1])
+        ang = -sy * half                                   # cada hoja cruza al lado contrario de su anillo
+        d = QPointF(math.cos(ang), math.sin(ang))
+        n = QPointF(-d.y(), d.x())
+        tip = d * blade_len
+        root = QPointF(-ring_back + 0.08, sy * (ring_gap - 0.06))
+        b = QPainterPath(root + n * (blade_w * 0.55))
+        b.lineTo(n * blade_w * 0.9)                        # ancha junto al tornillo…
+        b.quadTo(tip * 0.55 + n * blade_w * 0.75, tip)     # …y termina en punta
+        b.quadTo(tip * 0.5 - n * blade_w * 0.15, -n * blade_w * 0.7)
+        b.lineTo(root - n * (blade_w * 0.55))
+        b.closeSubpath()
+        blades = blades.united(b)
+    joint = QPainterPath()                                 # cruce sólido: se abren un poco después del tornillo
+    joint.addEllipse(QPointF(0.02, 0), blade_w * 1.25, blade_w * 1.05)
+    neck = QPainterPath(QPointF(0, blade_w * 0.9))
+    neck.lineTo(0.13, 0)
+    neck.lineTo(0, -blade_w * 0.9)
+    neck.closeSubpath()
+    blades = blades.united(joint).united(neck)
+    screw = QPainterPath()
+    screw.addEllipse(QPointF(0.02, 0), blade_w * 0.6, blade_w * 0.6)
+    return rings, blades, screw
+
+
+def _book_half(s, left: bool, top, bot, gap, tilt):
+    """Media página de un libro abierto, inclinada hacia fuera `tilt` grados desde la base del lomo."""
+    ix = 0.5 - gap if left else 0.5 + gap
+    ox = 0.05 if left else 0.95
+    path = QPainterPath(QPointF(ix * s, (top + 0.05) * s))
+    path.quadTo(QPointF((ix + ox) / 2 * s, (top - 0.05) * s), QPointF(ox * s, top * s))
+    path.lineTo(QPointF(ox * s, (bot - 0.07) * s))
+    path.quadTo(QPointF((ix + ox) / 2 * s, (bot - 0.12) * s), QPointF(ix * s, bot * s))
+    path.closeSubpath()
+    return _tilt(s, ix, bot, -tilt if left else tilt).map(path)
+
+
+def _tilt(s, ix, bot, deg) -> QTransform:
+    t = QTransform()
+    t.translate(ix * s, bot * s)
+    t.rotate(deg)
+    t.translate(-ix * s, -bot * s)
+    return t
+
+
 def _scissors(p, s):
-    """Página con una línea discontinua por donde se divide: metáfora
-    estándar de 'dividir documento'. (La versión anterior, en puntos
-    verticales, se leía como un menú '⋮'; la de dos bloques, como 'pausa'.)"""
-    _stroke(p, s, 0.08)
-    p.drawRoundedRect(QRectF(s * 0.14, s * 0.10, s * 0.72, s * 0.80), s * 0.08, s * 0.08)
-    pen = p.pen()
-    pen.setStyle(Qt.DashLine)
-    pen.setWidthF(s * 0.09)
-    p.setPen(pen)
-    p.drawLine(QPointF(s * 0.14, s * 0.5), QPointF(s * 0.86, s * 0.5))
+    """Dividir: libro abierto cortado por el lomo con unas tijeras. En pequeño (barra lateral) las
+    tijeras van en diagonal y sin detalles, que en vertical se confundían con un brote."""
+    lw = max(1.5, s * (0.08 if s < 30 else 0.07))
+    if s < 30:
+        _fill(p)
+        for left in (True, False):
+            p.drawPath(_book_half(s, left, 0.58, 0.99, 0.09, 8))
+        rings, blades, _ = _scissors_parts(30, 0.52, 0.11, (0.14, 0.12), 0.19, 0.26)
+        t = QTransform()
+        t.translate(s * 0.45, s * 0.30)
+        t.rotate(60)
+        t.scale(0.80 * s, 0.80 * s)
+        box = t.map(rings).boundingRect().adjusted(-lw / 2, -lw / 2, lw / 2, lw / 2)
+        m = s * 0.03                                       # los anillos, enteros dentro del lienzo
+        dx = max(0.0, m - box.left()) - max(0.0, box.right() - (s - m))
+        dy = max(0.0, m - box.top()) - max(0.0, box.bottom() - (s - m))
+        t = t * QTransform.fromTranslate(dx, dy)
+        screw = None
+    else:
+        _fill(p)
+        for left in (True, False):
+            p.drawPath(_book_half(s, left, 0.50, 0.98, 0.075, 7))
+        p.setCompositionMode(QPainter.CompositionMode_Clear)      # líneas de texto en las páginas
+        pen = QPen(QColor("#FFFFFF"))
+        pen.setWidthF(s * 0.045)
+        pen.setCapStyle(Qt.RoundCap)
+        p.setPen(pen)
+        for y in (0.66, 0.76):
+            for left, (a, b) in ((True, (0.14, 0.34)), (False, (0.66, 0.86))):
+                t = _tilt(s, 0.5 - 0.075 if left else 0.5 + 0.075, 0.98, -7 if left else 7)
+                p.drawLine(t.map(QPointF(s * a, s * y)), t.map(QPointF(s * b, s * y)))
+        p.setCompositionMode(QPainter.CompositionMode_SourceOver)
+        rings, blades, screw = _scissors_parts(34, 0.56, 0.085, (0.125, 0.105), 0.20, 0.30)
+        t = QTransform()
+        t.translate(s * 0.5, s * 0.38)
+        t.rotate(90)
+        t.scale(0.62 * s, 0.62 * s)
+    _fill(p)
+    p.drawPath(t.map(blades))
+    _stroke(p, s, lw / s)
+    p.drawPath(t.map(rings))
+    if screw is not None:
+        p.setCompositionMode(QPainter.CompositionMode_Clear)
+        _fill(p)
+        p.drawPath(t.map(screw))
+        p.setCompositionMode(QPainter.CompositionMode_SourceOver)
 
 
 def _download(p, s):
