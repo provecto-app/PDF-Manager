@@ -66,9 +66,9 @@ def home_steps(home) -> list[tuple]:
         (lambda: _scrolled_into_view(home.nav_scroll, home.workflows_btn), tr("Workflows"),
          tr("Cada herramienta que aplicas queda apuntada. Guarda esos pasos como workflow y repítelos "
             "con otros archivos en un clic.")),
-        (lambda: [home.toolbar_box], tr("Idioma, tema y ayuda"),
-         tr("Envíanos comentarios, cambia el idioma o el modo claro/oscuro. Con «?» puedes volver "
-            "a ver este recorrido cuando quieras.")),
+        (lambda: [home.toolbar_box], tr("Idioma, tema, conexión y ayuda"),
+         tr("Envíanos comentarios, cambia el idioma o el modo claro/oscuro, o activa el modo sin conexión "
+            "con el globo. Con «?» puedes volver a ver este recorrido cuando quieras.")),
     ]
 
 

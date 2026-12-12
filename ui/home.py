@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """Portada: lista de archivos y barra lateral de herramientas."""
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, QUrl
+from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (
     QWidget,
     QLabel,
@@ -20,6 +21,8 @@ import icons as ic
 from PySide6.QtWidgets import QScrollArea
 import pdf_tools as ptl
 import workflows as wf
+import net
+import updates
 import theme
 from theme import SURFACE, TEXT, TEXT_SOFT, ACCENT, ACCENT2, ACCENT3, BORDER_STRONG, DANGER
 import i18n
@@ -56,6 +59,27 @@ class HomePage(QWidget):
         col = QVBoxLayout(main)
         col.setContentsMargins(24, 20, 24, 20)
         col.setSpacing(12)
+
+        self.update_bar = QFrame()
+        self.update_bar.setObjectName("Card")
+        ub = QHBoxLayout(self.update_bar)
+        ub.setContentsMargins(14, 8, 8, 8)
+        self.update_lbl = QLabel()
+        self.update_lbl.setWordWrap(True)
+        self.update_dl_btn = _btn(tr("Descargar"), "download", "Primary")
+        self.update_skip_btn = _btn(tr("Saltar esta versión"), None, "Flat")
+        update_close = _btn("", "close", "Flat")
+        update_close.setToolTip(tr("Recordármelo más tarde"))
+        update_close.clicked.connect(lambda: self.update_bar.setVisible(False))
+        self._update_info: dict | None = None
+        self.update_dl_btn.clicked.connect(self._open_update)
+        self.update_skip_btn.clicked.connect(self._skip_update)
+        ub.addWidget(self.update_lbl, 1)
+        ub.addWidget(self.update_dl_btn)
+        ub.addWidget(self.update_skip_btn)
+        ub.addWidget(update_close)
+        self.update_bar.setVisible(False)
+        col.addWidget(self.update_bar)
 
         url_row = QHBoxLayout()
         self.url_field = QLineEdit()
@@ -113,6 +137,50 @@ class HomePage(QWidget):
         col.addWidget(self.action_bar)
 
         self.refresh_file_list()
+
+    # ── Conexión a internet y actualizaciones ──
+    def _refresh_net_btn(self):
+        off = net.is_offline()
+        self.net_btn.setIcon(ic.icon("globe_off" if off else "globe", DANGER if off else TEXT_SOFT, 16))
+        self.net_btn.setToolTip(
+            tr("Modo sin conexión: activado. La aplicación no se conecta a internet. Pulsa para permitir las descargas.")
+            if off else
+            tr("Conexión a internet: solo para lo que tú pidas (idiomas del OCR, fuentes, LibreOffice, un enlace) "
+               "y para avisarte de versiones nuevas desde GitHub. Pulsa para el modo sin conexión."))
+
+    def _toggle_offline(self):
+        net.set_offline(not net.is_offline())
+        self._refresh_net_btn()
+        if net.is_offline():
+            self.update_bar.setVisible(False)
+            self.win.snack(tr("Modo sin conexión activado: la aplicación ya no se conecta a internet."), "info")
+        else:
+            self.win.snack(tr("Conexión a internet permitida."), "info")
+
+    def check_updates(self, force: bool = False):
+        """En segundo plano: si GitHub tiene una versión más nueva, la anuncia en la barra de arriba."""
+        def work():
+            info = updates.check(force)
+            if info:
+                on_gui(lambda: self._show_update(info))
+        run_bg(work)
+
+    def _show_update(self, info: dict):
+        if net.is_offline():
+            return
+        self.update_lbl.setText(tr("✨ Hay una versión nueva de PDF Manager: {version}. Se instala encima de la "
+                                   "actual y conserva tus ajustes.", version=info["version"]))
+        self._update_info = info
+        self.update_bar.setVisible(True)
+
+    def _open_update(self):
+        if self._update_info:                            # la página de la versión en GitHub, en el navegador
+            QDesktopServices.openUrl(QUrl(self._update_info["url"]))
+
+    def _skip_update(self):
+        if self._update_info:
+            updates.skip(self._update_info["tag"])
+        self.update_bar.setVisible(False)
 
     def refresh_steps_bar(self):
         steps = self.win.session_steps
@@ -272,6 +340,14 @@ class HomePage(QWidget):
         theme_btn.setToolTip(tr("Cambiar a modo claro") if theme.MODE == "dark" else tr("Cambiar a modo oscuro"))
         theme_btn.clicked.connect(self.win.toggle_theme)
         tb.addWidget(theme_btn)
+        tb.addSpacing(4)
+        self.net_btn = QPushButton()
+        self.net_btn.setObjectName("Flat")
+        self.net_btn.setFixedSize(28, 28)
+        self.net_btn.setStyleSheet("padding:0;")
+        self.net_btn.clicked.connect(self._toggle_offline)
+        tb.addWidget(self.net_btn)
+        self._refresh_net_btn()
         lay.addLayout(toolbar_row)
         lay.addSpacing(8)
 
@@ -386,14 +462,16 @@ class HomePage(QWidget):
         self.win.snack(tr("Descargando PDF…"), "info")
 
         def _dl():
-            p = be.download_pdf_from_url(url)
+            try:
+                p = be.download_pdf_from_url(url)
+            except OSError as e:                       # net.NetError: el motivo ya viene explicado
+                msg = tr("No se pudo descargar el PDF") + (f": {e}" if str(e) else "")
+                on_gui(lambda: self.win.snack(msg, "error"))
+                return
             fn = url.split("/")[-1].split("?")[0] or "descargado.pdf"
             if not fn.lower().endswith(".pdf"):
                 fn += ".pdf"
-            if p:
-                on_gui(lambda: self.win.add_file(p, fn))
-            else:
-                on_gui(lambda: self.win.snack(tr("No se pudo descargar el PDF"), "error"))
+            on_gui(lambda: self.win.add_file(p, fn))
 
         run_bg(_dl)
         self.url_field.clear()

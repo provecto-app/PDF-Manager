@@ -714,6 +714,7 @@ def main():
     QTimer.singleShot(500, win.check_draft)
     from ui import tour
     QTimer.singleShot(900, lambda: tour.start(win))     # recorrido guiado: solo la primera vez
+    QTimer.singleShot(3000, win.home_page.check_updates)   # ¿versión nueva? (solo GitHub, como mucho 1 vez al día)
     sys.exit(app.exec())
 
 

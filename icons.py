@@ -127,6 +127,24 @@ def _info(p, s):
     p.drawLine(QPointF(s * 0.5, s * 0.47), QPointF(s * 0.5, s * 0.70))
 
 
+def _globe(p, s):
+    _stroke(p, s, 0.085)
+    p.drawEllipse(QRectF(s * 0.12, s * 0.12, s * 0.76, s * 0.76))
+    p.drawEllipse(QRectF(s * 0.34, s * 0.12, s * 0.32, s * 0.76))
+    p.drawLine(QPointF(s * 0.13, s * 0.5), QPointF(s * 0.87, s * 0.5))
+
+
+def _globe_off(p, s):
+    """Modo sin conexión: el globo tachado (con un hueco alrededor de la raya para que se lea en pequeño)."""
+    _globe(p, s)
+    p.setCompositionMode(QPainter.CompositionMode_Clear)
+    _stroke(p, s, 0.26)
+    p.drawLine(QPointF(s * 0.10, s * 0.10), QPointF(s * 0.90, s * 0.90))
+    p.setCompositionMode(QPainter.CompositionMode_SourceOver)
+    _stroke(p, s, 0.10)
+    p.drawLine(QPointF(s * 0.12, s * 0.12), QPointF(s * 0.88, s * 0.88))
+
+
 def _help(p, s):
     _stroke(p, s, 0.10)
     p.drawEllipse(QRectF(s * 0.12, s * 0.12, s * 0.76, s * 0.76))
@@ -671,5 +689,5 @@ _DRAWERS = {
     "trash": _trash, "clip": _clip, "bold": _bold, "italic": _italic, "chevron_down": _chevron_down,
     "document": _document, "resize": _resize, "crop": _crop, "nup": _nup,
     "bolt": _bolt, "play": _play, "plus": _plus, "text_t": _text_t, "text_add": _text_add, "rot_left": _rot_left, "rot_right": _rot_right, "select": _select, "rect": _rect, "ellipse": _ellipse, "line": _line, "arrow": _arrow,
-    "moon": _moon, "help": _help,
+    "moon": _moon, "help": _help, "globe": _globe, "globe_off": _globe_off,
 }

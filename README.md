@@ -26,6 +26,23 @@ pyinstaller PDF.spec --noconfirm
 
 El resultado queda en `dist/PDFManager/`.
 
+## Conexiones a internet
+
+Tus PDF no salen nunca del ordenador. La aplicación solo se conecta a internet para lo que pidas tú, y siempre
+a través de un único módulo, [`net.py`](net.py), que solo usa HTTPS con el certificado comprobado, revisa cada
+redirección, limita el tamaño de lo que descarga y solo deja ir a estos servidores:
+
+| Para qué | Servidores |
+|---|---|
+| Avisar de una versión nueva (como mucho una vez al día) | `api.github.com` |
+| Idiomas del OCR | `raw.githubusercontent.com` (repositorios oficiales de Tesseract) |
+| Fuentes que faltan al editar un PDF | `fonts.google.com`, `fonts.gstatic.com` |
+| Instalador de LibreOffice | `download.documentfoundation.org` y sus espejos. Antes de abrirlo se comprueba que lo firma The Document Foundation |
+| Un enlace a un PDF que pegues | El de ese enlace (solo `https`, hasta 200 MB, y tiene que ser un PDF) |
+
+No se envía ningún dato personal: solo `PDFManager/<versión>` como identificación. Con el **modo sin conexión**
+(el globo de la barra lateral) la aplicación no se conecta a nada.
+
 ## Licencia
 
 Copyright (C) 2026 Provecto.

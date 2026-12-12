@@ -15,11 +15,10 @@ import re
 import shutil
 from pathlib import Path
 
-import requests
+import net
 
 import winfonts
 
-UA = {"User-Agent": "PDFManager/1.0 (descarga de fuentes pedida por el usuario)"}
 LIST_URL = "https://fonts.google.com/download/list"
 MAX_FILE_BYTES = 25 * 1024 * 1024            # tope por archivo de fuente
 BASIC_STYLES = {"regular", "bold", "italic", "bolditalic"}
@@ -108,12 +107,12 @@ def google_lookup(family: str) -> dict | None:
     """Archivos estáticos de una familia en Google Fonts, o None si no existe allí.
     Devuelve {family, files: [{name, url}]}. Lanza OSError si no hay conexión."""
     try:
-        r = requests.get(LIST_URL, params={"family": family}, headers=UA, timeout=20)
-    except requests.RequestException as e:
-        raise OSError(str(e)) from e
-    if r.status_code != 200:
-        return None
-    text = r.text
+        text = net.get_text(LIST_URL, "google_fonts", params={"family": family}, max_bytes=4 * 1024 * 1024)
+    except net.NetError as e:
+        status = getattr(e, "status", None)
+        if isinstance(status, int) and 400 <= status < 500:
+            return None                                  # Google Fonts no tiene esa familia
+        raise
     if text.startswith(")]}'"):
         text = text.split("\n", 1)[1]
     try:
@@ -152,7 +151,20 @@ def pick_files(info: dict, wanted_styles: set) -> list[dict]:
 
 
 def _looks_like_font(data: bytes) -> bool:
-    return data[:4] in (b"\x00\x01\x00\x00", b"true", b"OTTO", b"ttcf")
+    """Que sea de verdad una fuente: la firma del formato y, además, que fontTools sepa leer sus tablas."""
+    if data[:4] not in (b"\x00\x01\x00\x00", b"true", b"OTTO", b"ttcf"):
+        return False
+    try:
+        import io
+        from fontTools.ttLib import TTFont, TTCollection
+        if data[:4] == b"ttcf":
+            TTCollection(io.BytesIO(data))
+        else:
+            f = TTFont(io.BytesIO(data), lazy=True)
+            f["name"], f["cmap"]
+        return True
+    except Exception:
+        return False
 
 
 def download_family(info: dict, wanted_styles: set, progress=None, dest_root: Path | None = None) -> list[Path]:
@@ -164,16 +176,9 @@ def download_family(info: dict, wanted_styles: set, progress=None, dest_root: Pa
     for i, f in enumerate(files):
         if progress:
             progress(i, len(files), f["name"])
-        try:
-            r = requests.get(f["url"], headers=UA, timeout=60, stream=True)
-            r.raise_for_status()
-            data = b""
-            for chunk in r.iter_content(65536):
-                data += chunk
-                if len(data) > MAX_FILE_BYTES:
-                    raise OSError("el archivo es demasiado grande")
-        except requests.RequestException as e:
-            raise OSError(str(e)) from e
+        # net solo deja ir a servidores de Google (fonts.google.com / fonts.gstatic.com), aunque la lista
+        # de archivos que da Google apuntara a otro sitio
+        data = net.get_bytes(f["url"], "google_fonts", max_bytes=MAX_FILE_BYTES, timeout=60)
         if not _looks_like_font(data):
             raise OSError(f"«{f['name']}» no es un archivo de fuente válido")
         target = dest / f["name"]

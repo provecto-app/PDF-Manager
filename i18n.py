@@ -1236,10 +1236,6 @@ TR = {
             '“Save as…” saves a copy of your files and “Merge” joins them into a single PDF. “Clear all” empties the list so you can start again.',
         'Cada herramienta que aplicas queda apuntada. Guarda esos pasos como workflow y repítelos con otros archivos en un clic.':
             'Every tool you apply is noted down. Save those steps as a workflow and repeat them on other files in one click.',
-        'Idioma, tema y ayuda':
-            'Language, theme and help',
-        'Envíanos comentarios, cambia el idioma o el modo claro/oscuro. Con «?» puedes volver a ver este recorrido cuando quieras.':
-            'Send us feedback, change the language or switch between light and dark mode. With “?” you can watch this tour again whenever you like.',
         'No mostrar más':
             "Don't show again",
         'No volver a enseñar el recorrido al abrir la aplicación. Siempre puedes verlo con el botón «?».':
@@ -1254,6 +1250,53 @@ TR = {
             "Let's get started!",
         '{n} de {total}':
             '{n} of {total}',
+        # Conexiones seguras, modo sin conexión y actualizaciones (net.py, updates.py)
+        'Envíanos comentarios, cambia el idioma o el modo claro/oscuro, o activa el modo sin conexión con el globo. Con «?» puedes volver a ver este recorrido cuando quieras.':
+            'Send us feedback, change the language or switch between light and dark mode, or turn on offline mode with the globe. With “?” you can watch this tour again whenever you like.',
+        'Idioma, tema, conexión y ayuda':
+            'Language, theme, connection and help',
+        'La dirección no es válida.':
+            'The address is not valid.',
+        'Solo se permiten direcciones seguras (https://).':
+            'Only secure addresses (https://) are allowed.',
+        'No se permiten direcciones de la red local.':
+            'Local network addresses are not allowed.',
+        'Conexión bloqueada: {host} no está entre los servidores permitidos.':
+            'Connection blocked: {host} is not one of the allowed servers.',
+        'El modo sin conexión está activado. Desactívalo para descargar.':
+            'Offline mode is on. Turn it off to download.',
+        'La conexión no es segura (certificado no válido). No se ha descargado nada.':
+            'The connection is not secure (invalid certificate). Nothing was downloaded.',
+        'El servidor respondió con un error ({code}).':
+            'The server responded with an error ({code}).',
+        'No se ha podido conectar. Comprueba tu conexión a internet.':
+            'Could not connect. Check your internet connection.',
+        'Demasiadas redirecciones.':
+            'Too many redirects.',
+        'El archivo es demasiado grande ({mb:.0f} MB).':
+            'The file is too large ({mb:.0f} MB).',
+        'Se cortó la descarga. Comprueba tu conexión a internet.':
+            'The download was interrupted. Check your internet connection.',
+        'La respuesta del servidor no es válida.':
+            "The server's response is not valid.",
+        'El enlace no lleva a un PDF.':
+            'The link does not lead to a PDF.',
+        'Descargar':
+            'Download',
+        'Saltar esta versión':
+            'Skip this version',
+        'Recordármelo más tarde':
+            'Remind me later',
+        'Modo sin conexión: activado. La aplicación no se conecta a internet. Pulsa para permitir las descargas.':
+            'Offline mode: on. The app does not connect to the internet. Click to allow downloads.',
+        'Conexión a internet: solo para lo que tú pidas (idiomas del OCR, fuentes, LibreOffice, un enlace) y para avisarte de versiones nuevas desde GitHub. Pulsa para el modo sin conexión.':
+            'Internet connection: only for what you ask for (OCR languages, fonts, LibreOffice, a link) and to tell you about new versions from GitHub. Click for offline mode.',
+        'Modo sin conexión activado: la aplicación ya no se conecta a internet.':
+            'Offline mode on: the app no longer connects to the internet.',
+        'Conexión a internet permitida.':
+            'Internet connection allowed.',
+        '✨ Hay una versión nueva de PDF Manager: {version}. Se instala encima de la actual y conserva tus ajustes.':
+            '✨ A new version of PDF Manager is available: {version}. It installs over the current one and keeps your settings.',
     },
     "pt": {
         "Buscar una función… (p. ej. «firmar», «formulario», «numerar»)":
@@ -2441,10 +2484,6 @@ TR = {
             '“Salvar como…” salva uma cópia dos seus arquivos e “Unir” os junta em um único PDF. “Limpar tudo” esvazia a lista para começar de novo.',
         'Cada herramienta que aplicas queda apuntada. Guarda esos pasos como workflow y repítelos con otros archivos en un clic.':
             'Cada ferramenta que você aplica fica anotada. Salve esses passos como workflow e repita-os em outros arquivos com um clique.',
-        'Idioma, tema y ayuda':
-            'Idioma, tema e ajuda',
-        'Envíanos comentarios, cambia el idioma o el modo claro/oscuro. Con «?» puedes volver a ver este recorrido cuando quieras.':
-            'Envie comentários, mude o idioma ou o modo claro/escuro. Com “?” você pode rever este tour quando quiser.',
         'No mostrar más':
             'Não mostrar mais',
         'No volver a enseñar el recorrido al abrir la aplicación. Siempre puedes verlo con el botón «?».':
@@ -2459,6 +2498,53 @@ TR = {
             'Mãos à obra!',
         '{n} de {total}':
             '{n} de {total}',
+        # Conexiones seguras, modo sin conexión y actualizaciones (net.py, updates.py)
+        'Envíanos comentarios, cambia el idioma o el modo claro/oscuro, o activa el modo sin conexión con el globo. Con «?» puedes volver a ver este recorrido cuando quieras.':
+            'Envie comentários, mude o idioma ou o modo claro/escuro, ou ative o modo offline com o globo. Com “?” você pode rever este tour quando quiser.',
+        'Idioma, tema, conexión y ayuda':
+            'Idioma, tema, conexão e ajuda',
+        'La dirección no es válida.':
+            'O endereço não é válido.',
+        'Solo se permiten direcciones seguras (https://).':
+            'Só são permitidos endereços seguros (https://).',
+        'No se permiten direcciones de la red local.':
+            'Não são permitidos endereços da rede local.',
+        'Conexión bloqueada: {host} no está entre los servidores permitidos.':
+            'Conexão bloqueada: {host} não está entre os servidores permitidos.',
+        'El modo sin conexión está activado. Desactívalo para descargar.':
+            'O modo offline está ativado. Desative-o para baixar.',
+        'La conexión no es segura (certificado no válido). No se ha descargado nada.':
+            'A conexão não é segura (certificado inválido). Nada foi baixado.',
+        'El servidor respondió con un error ({code}).':
+            'O servidor respondeu com um erro ({code}).',
+        'No se ha podido conectar. Comprueba tu conexión a internet.':
+            'Não foi possível conectar. Verifique sua conexão com a internet.',
+        'Demasiadas redirecciones.':
+            'Redirecionamentos demais.',
+        'El archivo es demasiado grande ({mb:.0f} MB).':
+            'O arquivo é grande demais ({mb:.0f} MB).',
+        'Se cortó la descarga. Comprueba tu conexión a internet.':
+            'O download foi interrompido. Verifique sua conexão com a internet.',
+        'La respuesta del servidor no es válida.':
+            'A resposta do servidor não é válida.',
+        'El enlace no lleva a un PDF.':
+            'O link não leva a um PDF.',
+        'Descargar':
+            'Baixar',
+        'Saltar esta versión':
+            'Pular esta versão',
+        'Recordármelo más tarde':
+            'Lembrar mais tarde',
+        'Modo sin conexión: activado. La aplicación no se conecta a internet. Pulsa para permitir las descargas.':
+            'Modo offline: ativado. O aplicativo não se conecta à internet. Clique para permitir downloads.',
+        'Conexión a internet: solo para lo que tú pidas (idiomas del OCR, fuentes, LibreOffice, un enlace) y para avisarte de versiones nuevas desde GitHub. Pulsa para el modo sin conexión.':
+            'Conexão com a internet: só para o que você pedir (idiomas do OCR, fontes, LibreOffice, um link) e para avisar sobre novas versões pelo GitHub. Clique para o modo offline.',
+        'Modo sin conexión activado: la aplicación ya no se conecta a internet.':
+            'Modo offline ativado: o aplicativo não se conecta mais à internet.',
+        'Conexión a internet permitida.':
+            'Conexão com a internet permitida.',
+        '✨ Hay una versión nueva de PDF Manager: {version}. Se instala encima de la actual y conserva tus ajustes.':
+            '✨ Há uma nova versão do PDF Manager: {version}. Ela é instalada sobre a atual e mantém suas configurações.',
     },
 }
 

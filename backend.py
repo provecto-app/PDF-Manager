@@ -15,7 +15,6 @@ import zipfile
 from datetime import datetime
 from pathlib import Path
 
-import requests
 from pypdf import PdfReader, PdfWriter
 
 import winfonts
@@ -102,18 +101,23 @@ def get_page_thumbnail_png(file_path: str, page_idx: int, rotation: int = 0,
         return None
 
 
-def download_pdf_from_url(url: str) -> str | None:
-    try:
-        r = requests.get(url, timeout=20, headers={"User-Agent": "Mozilla/5.0"})
-        ct = r.headers.get("Content-Type", "")
-        if r.status_code == 200 and ("pdf" in ct.lower() or url.lower().endswith(".pdf")):
-            tmp = tempfile.NamedTemporaryFile(suffix=".pdf", delete=False)
-            tmp.write(r.content)
-            tmp.flush()
-            return tmp.name
-    except Exception:
-        pass
-    return None
+MAX_URL_PDF_BYTES = 200 * 1024 * 1024
+
+
+def download_pdf_from_url(url: str) -> str:
+    """Descarga el PDF de un enlace que ha pegado el usuario (solo https, hasta 200 MB) y comprueba que de verdad
+    es un PDF antes de abrirlo. Devuelve la ruta del archivo temporal; si algo falla, net.NetError con el motivo."""
+    import net
+    from i18n import tr
+    url = url.strip()
+    if "://" not in url:
+        url = "https://" + url
+    data = net.get_bytes(url, "user", max_bytes=MAX_URL_PDF_BYTES, timeout=30)
+    if b"%PDF-" not in data[:1024]:                  # la cabecera puede ir precedida de algo de basura
+        raise net.NetError(tr("El enlace no lleva a un PDF."))
+    with tempfile.NamedTemporaryFile(suffix=".pdf", delete=False) as tmp:
+        tmp.write(data)
+    return tmp.name
 
 
 # ── MERGE / ORGANIZE ─────────────────────────────────────────────────────

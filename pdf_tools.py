@@ -912,53 +912,67 @@ def libreoffice_installer_info() -> dict:
     """Resuelve la última versión estable de LibreOffice para Windows de 64 bits y el tamaño del instalador oficial
     (sin descargar nada). {"version", "url", "filename", "size"}. ToolError si no se puede comprobar (sin internet,
     la página ha cambiado de formato…)."""
-    import requests
+    import net
     try:
-        r = requests.get(_LO_STABLE_INDEX, timeout=15, headers={"User-Agent": "PDFManager/1.0"})
-        r.raise_for_status()
-    except requests.RequestException as e:
-        raise ToolError("No se ha podido comprobar la última versión de LibreOffice (¿sin conexión a internet?).") from e
-    versions = re.findall(r'href="(\d+\.\d+\.\d+)/"', r.text)
+        index = net.get_text(_LO_STABLE_INDEX, "libreoffice_index", timeout=15)
+    except net.NetError as e:
+        raise ToolError(f"No se ha podido comprobar la última versión de LibreOffice: {e}") from e
+    versions = re.findall(r'href="(\d+\.\d+\.\d+)/"', index)
     if not versions:
         raise ToolError("No se ha podido determinar la última versión de LibreOffice.")
     version = max(versions, key=lambda v: tuple(int(x) for x in v.split(".")))
     filename = f"LibreOffice_{version}_Win_x86-64.msi"
     url = f"{_LO_STABLE_INDEX}{version}/win/x86_64/{filename}"
-    size = None
-    try:
-        h = requests.head(url, timeout=15, allow_redirects=True, headers={"User-Agent": "PDFManager/1.0"})
-        size = int(h.headers.get("Content-Length") or 0) or None
-    except requests.RequestException:
-        pass
+    size = net.content_length(url, "libreoffice_download")
     return {"version": version, "url": url, "filename": filename, "size": size}
 
 
 def download_libreoffice_installer(info: dict, progress=None) -> str:
     """Descarga el instalador oficial de LibreOffice (el .msi que da `libreoffice_installer_info`) a una carpeta
     temporal. `progress(bytes_recibidos, bytes_totales)` si se da. Devuelve la ruta local del .msi descargado."""
-    import requests
+    import net
     dest_dir = Path(tempfile.mkdtemp(prefix="pdfm_lodl_"))
     dest = dest_dir / info["filename"]
     try:
-        r = requests.get(info["url"], stream=True, timeout=60, headers={"User-Agent": "PDFManager/1.0"})
-        r.raise_for_status()
-        total = int(r.headers.get("Content-Length") or info.get("size") or 0)
-        done = 0
-        with open(dest, "wb") as fh:
-            for chunk in r.iter_content(1024 * 256):
-                if not chunk:
-                    continue
-                fh.write(chunk)
-                done += len(chunk)
-                if progress:
-                    progress(done, total)
-    except requests.RequestException as e:
+        net.download_to(info["url"], "libreoffice_download", dest, max_bytes=1024 * 1024 * 1024, timeout=60,
+                        progress=(lambda done, total: progress(done, total or info.get("size") or 0)) if progress else None)
+    except net.NetError as e:
+        raise ToolError(f"No se ha podido descargar el instalador de LibreOffice: {e}") from e
+    try:
+        if dest.stat().st_size < 50 * 1024 * 1024:
+            raise ToolError("El archivo descargado no parece el instalador de LibreOffice.")
+        verify_libreoffice_installer(str(dest))
+    except BaseException:
         dest.unlink(missing_ok=True)
-        raise ToolError("No se ha podido descargar el instalador de LibreOffice. Comprueba tu conexión a internet.") from e
-    if dest.stat().st_size < 50 * 1024 * 1024:
-        dest.unlink(missing_ok=True)
-        raise ToolError("El archivo descargado no parece el instalador de LibreOffice.")
+        raise
     return str(dest)
+
+
+LIBREOFFICE_SIGNER = "The Document Foundation"
+
+
+def verify_libreoffice_installer(path: str) -> None:
+    """Antes de abrir el instalador descargado: comprueba con Windows (Authenticode) que tiene una firma digital
+    válida de The Document Foundation. Si no se puede comprobar o no es suya, ToolError y no se abre."""
+    if os.name != "nt":
+        return
+    script = ("$s = Get-AuthenticodeSignature -LiteralPath $env:PDFM_FILE; "
+              "Write-Output ([string]$s.Status); Write-Output ([string]$s.SignerCertificate.Subject)")
+    env = dict(os.environ, PDFM_FILE=path)        # la ruta va por variable de entorno, no pegada en el script
+    try:
+        r = subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
+                            "-Command", script], capture_output=True, text=True, timeout=60, env=env,
+                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        lines = (r.stdout or "").splitlines()
+    except Exception as e:
+        raise ToolError("No se ha podido comprobar la firma del instalador de LibreOffice, así que no se abrirá. "
+                        "Puedes descargarlo tú desde libreoffice.org.") from e
+    status = lines[0].strip() if lines else ""
+    subject = lines[1] if len(lines) > 1 else ""
+    signed_by_tdf = f"O={LIBREOFFICE_SIGNER}" in subject or f"CN={LIBREOFFICE_SIGNER}" in subject
+    if status != "Valid" or not signed_by_tdf:
+        raise ToolError("El instalador descargado no tiene una firma válida de The Document Foundation, así que se "
+                        "ha borrado sin abrirlo. Puedes descargar LibreOffice tú desde libreoffice.org.")
 
 
 def run_installer(path: str):
@@ -1356,7 +1370,7 @@ LANG_NAMES = {
     "chi_sim": "Chino simplificado", "chi_tra": "Chino tradicional", "jpn": "Japonés", "kor": "Coreano",
     "tha": "Tailandés", "vie": "Vietnamita", "ind": "Indonesio", "lat": "Latín",
 }
-TESSDATA_FAST_URL = "https://github.com/tesseract-ocr/tessdata_fast/raw/main/{lang}.traineddata"
+TESSDATA_FAST_URL = "https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/main/{lang}.traineddata"
 
 
 def user_tessdata_dir() -> Path:
@@ -2138,25 +2152,23 @@ def _ocr_replace_page(doc, i: int, lang: str, folder: str, dpi: int):
     doc.delete_page(i)
 
 
-TESSDATA_BEST_URL = "https://github.com/tesseract-ocr/tessdata_best/raw/main/{lang}.traineddata"
+TESSDATA_BEST_URL = "https://raw.githubusercontent.com/tesseract-ocr/tessdata_best/main/{lang}.traineddata"
 
 
 def download_language(lang: str, timeout: int = 60, dest_dir: Path | None = None, best: bool = False) -> Path:
     """Descarga los datos de un idioma (tessdata_fast, o tessdata_best con `best`, de los autores de Tesseract) a la
     carpeta del usuario."""
-    import requests
     if lang not in LANG_NAMES:
         raise ToolError("Idioma no válido.")
     dest_dir = Path(dest_dir) if dest_dir else (best_tessdata_dir() if best else user_tessdata_dir())
     dest_dir.mkdir(parents=True, exist_ok=True)
+    import net
     try:
-        r = requests.get((TESSDATA_BEST_URL if best else TESSDATA_FAST_URL).format(lang=lang), timeout=max(timeout, 180 if best else 0),
-                         headers={"User-Agent": "PDFManager/1.0 (descarga de idioma pedida por el usuario)"})
-        r.raise_for_status()
-    except requests.RequestException as e:
-        raise ToolError("No se pudo descargar el idioma. Comprueba tu conexión a internet.") from e
-    data = r.content
-    if len(data) < 50_000 or len(data) > 80 * 1024 * 1024:
+        data = net.get_bytes((TESSDATA_BEST_URL if best else TESSDATA_FAST_URL).format(lang=lang), "github",
+                             max_bytes=80 * 1024 * 1024, timeout=max(timeout, 180 if best else 0))
+    except net.NetError as e:
+        raise ToolError(f"No se pudo descargar el idioma: {e}") from e
+    if len(data) < 50_000:
         raise ToolError("El archivo descargado no parece un idioma válido.")
     target = dest_dir / f"{lang}.traineddata"
     target.write_bytes(data)
