@@ -10,7 +10,9 @@
 
     <rect x="23" y="56" width="34" height="15" rx="3" fill="#976235"/>
 
-    <svg x="29.6" y="59.5" width="8.1" height="8.1" viewBox="0 0 83.975197 83.975197">
+    <!-- «P» de Provecto. Antes era un <svg> anidado, que Qt (SVG Tiny) no dibuja: por eso salía solo «DF».
+         Mismo resultado con un grupo: x/y del antiguo <svg> + escala 8.1 / 83.975197 de su viewBox. -->
+    <g transform="translate(29.6,59.5) scale(0.096457053)">
       <g transform="translate(-2.5001265,-2.5001249)">
         <g transform="translate(-205.51228,-191.15738)" fill="#F3F1E4">
           <rect width="22" height="71.199997" x="217.96626" y="200.0451"/>
@@ -18,7 +20,7 @@
           <circle cx="260.00073" cy="264.38892" r="6.8561783"/>
         </g>
       </g>
-    </svg>
+    </g>
 
     <text x="37.2" y="66.9" font-family="Arial, Helvetica, sans-serif" font-size="9.5" font-weight="700" letter-spacing="0.2" fill="#F3F1E4" text-anchor="start">DF</text>
   </g>
