@@ -68,6 +68,14 @@ New-Item -ItemType Directory -Path $stage | Out-Null
 Copy-Item (Join-Path $app "*") $stage -Recurse
 Copy-Item (Join-Path $PSScriptRoot "Assets") (Join-Path $stage "Assets") -Recurse
 
+# «[Content_Types].xml» es un nombre reservado dentro de un MSIX (MakeAppx falla con 0x8007007b).
+# python-docx lo trae en templates\default-docx-template, que solo sirve para generar default.docx:
+# en ejecución usa default.docx y los .xml sueltos, así que esa carpeta se quita del paquete.
+Get-ChildItem $stage -Recurse -Force -Filter "default-docx-template" -Directory |
+    Remove-Item -Recurse -Force
+$reservado = Get-ChildItem $stage -Recurse -Force -File | Where-Object { $_.Name -eq "[Content_Types].xml" }
+if ($reservado) { throw "Nombre reservado en MSIX: $($reservado.FullName -join ', ')" }
+
 $esc = { param($s) [Security.SecurityElement]::Escape([string]$s) }
 $manifest = Get-Content (Join-Path $PSScriptRoot "AppxManifest.template.xml") -Raw -Encoding UTF8
 $manifest = $manifest.Replace("{{IDENTITY_NAME}}", (& $esc $id.IdentityName))
