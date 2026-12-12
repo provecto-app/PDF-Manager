@@ -712,6 +712,8 @@ def main():
     win = MainWindow()
     win.show()
     QTimer.singleShot(500, win.check_draft)
+    from ui import tour
+    QTimer.singleShot(900, lambda: tour.start(win))     # recorrido guiado: solo la primera vez
     sys.exit(app.exec())
 
 

@@ -29,6 +29,7 @@ if TYPE_CHECKING:
     from pdf_qt import MainWindow
 from ui.common import ICON_DARK, _btn, _save_btn, add_shadow, glow, on_gui, provecto_logo_pixmap, run_bg
 from ui.feedback import FeedbackDialog
+from ui import tour
 from ui.widgets import DropArea, FileListWidget
 
 
@@ -60,7 +61,7 @@ class HomePage(QWidget):
         self.url_field = QLineEdit()
         self.url_field.setPlaceholderText(tr("Pega un enlace a un PDF y pulsa Enter (o arrastra archivos aquí)"))
         self.url_field.returnPressed.connect(self._load_from_url)
-        attach_btn = _btn(tr("Añadir archivos"), "clip")
+        self.attach_btn = attach_btn = _btn(tr("Añadir archivos"), "clip")
         attach_btn.setToolTip(tr("Subir PDFs o fotos desde el ordenador"))
         attach_btn.clicked.connect(self._browse_files)
         url_row.addWidget(self.url_field, 1)
@@ -232,6 +233,20 @@ class HomePage(QWidget):
 
         toolbar_row = QHBoxLayout()
         toolbar_row.addStretch(1)
+        self.toolbar_box = QWidget()                 # solo los botones (el recorrido ilumina esta zona)
+        tb = QHBoxLayout(self.toolbar_box)
+        tb.setContentsMargins(0, 0, 0, 0)
+        tb.setSpacing(0)
+        toolbar_row.addWidget(self.toolbar_box)
+        help_btn = QPushButton()
+        help_btn.setObjectName("Flat")
+        help_btn.setFixedSize(28, 28)
+        help_btn.setStyleSheet("padding:0;")
+        help_btn.setIcon(ic.icon("help", TEXT_SOFT, 16))
+        help_btn.setToolTip(tr("Ver el recorrido por la aplicación"))
+        help_btn.clicked.connect(lambda: tour.start(self.win, force=True))
+        tb.addWidget(help_btn)
+        tb.addSpacing(4)
         fb_btn = QPushButton()
         fb_btn.setObjectName("Flat")
         fb_btn.setFixedSize(28, 28)
@@ -239,16 +254,16 @@ class HomePage(QWidget):
         fb_btn.setIcon(ic.icon("info", TEXT_SOFT, 16))
         fb_btn.setToolTip(tr("Enviar comentarios"))
         fb_btn.clicked.connect(lambda: FeedbackDialog(self.win).exec())
-        toolbar_row.addWidget(fb_btn)
-        toolbar_row.addSpacing(4)
+        tb.addWidget(fb_btn)
+        tb.addSpacing(4)
         lang_btn = QPushButton(i18n.LANG.upper())
         lang_btn.setObjectName("Flat")
         lang_btn.setFixedSize(32, 28)
         lang_btn.setStyleSheet("padding:0;font-size:11px;")
         lang_btn.setToolTip(tr("Idioma") + ": " + i18n.LANG_NAMES.get(i18n.LANG, i18n.LANG))
         lang_btn.clicked.connect(self.win.cycle_language)
-        toolbar_row.addWidget(lang_btn)
-        toolbar_row.addSpacing(4)
+        tb.addWidget(lang_btn)
+        tb.addSpacing(4)
         theme_btn = QPushButton()
         theme_btn.setObjectName("Flat")
         theme_btn.setFixedSize(28, 28)
@@ -256,13 +271,14 @@ class HomePage(QWidget):
         theme_btn.setIcon(ic.icon("moon", TEXT_SOFT, 16))
         theme_btn.setToolTip(tr("Cambiar a modo claro") if theme.MODE == "dark" else tr("Cambiar a modo oscuro"))
         theme_btn.clicked.connect(self.win.toggle_theme)
-        toolbar_row.addWidget(theme_btn)
+        tb.addWidget(theme_btn)
         lay.addLayout(toolbar_row)
         lay.addSpacing(8)
 
         self._search_entries: list = []   # (etiqueta, iconos, slot, texto_para_buscar) de TODO lo buscable
         self._build_search_box(lay)
 
+        self._nav_buttons: dict[str, QPushButton] = {}
         self.nav = QWidget()
         nav = QVBoxLayout(self.nav)
         nav.setContentsMargins(0, 0, 0, 0)
@@ -289,6 +305,7 @@ class HomePage(QWidget):
                 b.setStyleSheet("text-align:left;padding:8px 10px;")
                 b.clicked.connect(lambda _=False, s=slot: s())
                 nav.addWidget(b)
+                self._nav_buttons[label_es] = b
                 self._search_entries.append(
                     (label, icon_name, slot, (label_es + " " + label + " " + keywords).lower()))
 
@@ -330,7 +347,8 @@ class HomePage(QWidget):
                                      ("Convertir a PDF", "document", lambda: w.open_tool("Convertir a PDF"), "word excel powerpoint imágenes html a pdf"),
                                      ("Convertir desde PDF", "download", lambda: w.open_tool("Convertir desde PDF"), "pdf a word excel imágenes texto html")])
         group("Más", [("Workflows", "bolt", w.open_workflows_view, "automatizar macro pasos plantilla")])
-        sc = QScrollArea()                                       # con ventanas bajas, la lista de herramientas se desplaza
+        self.workflows_btn = self._nav_buttons["Workflows"]
+        self.nav_scroll = sc = QScrollArea()                     # con ventanas bajas, la lista de herramientas se desplaza
         sc.setWidgetResizable(True)
         sc.setFrameShape(QFrame.NoFrame)
         sc.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)

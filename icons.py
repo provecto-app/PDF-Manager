@@ -125,6 +125,18 @@ def _info(p, s):
     p.drawLine(QPointF(s * 0.5, s * 0.47), QPointF(s * 0.5, s * 0.70))
 
 
+def _help(p, s):
+    _stroke(p, s, 0.10)
+    p.drawEllipse(QRectF(s * 0.12, s * 0.12, s * 0.76, s * 0.76))
+    _stroke(p, s, 0.11)
+    path = QPainterPath(QPointF(s * 0.38, s * 0.40))
+    path.cubicTo(QPointF(s * 0.38, s * 0.22), QPointF(s * 0.64, s * 0.22), QPointF(s * 0.63, s * 0.39))
+    path.cubicTo(QPointF(s * 0.62, s * 0.50), QPointF(s * 0.50, s * 0.50), QPointF(s * 0.50, s * 0.60))
+    p.drawPath(path)
+    _fill(p)
+    p.drawEllipse(QRectF(s * 0.5 - s * 0.055, s * 0.67, s * 0.11, s * 0.11))
+
+
 def _scissors(p, s):
     """Página con una línea discontinua por donde se divide: metáfora
     estándar de 'dividir documento'. (La versión anterior, en puntos
@@ -569,5 +581,5 @@ _DRAWERS = {
     "trash": _trash, "clip": _clip, "bold": _bold, "italic": _italic, "chevron_down": _chevron_down,
     "document": _document, "resize": _resize, "crop": _crop, "nup": _nup,
     "bolt": _bolt, "play": _play, "plus": _plus, "text_t": _text_t, "text_add": _text_add, "rot_left": _rot_left, "rot_right": _rot_right, "select": _select, "rect": _rect, "ellipse": _ellipse, "line": _line, "arrow": _arrow,
-    "moon": _moon,
+    "moon": _moon, "help": _help,
 }

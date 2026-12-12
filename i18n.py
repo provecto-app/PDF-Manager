@@ -1211,6 +1211,49 @@ TR = {
         "Se ha abierto tu navegador con el mensaje ya redactado: revísalo y envíalo.": "Your browser has opened with the message already written: review it and send it.",
         "Copiado al portapapeles.": "Copied to the clipboard.",
         "Se ha dejado en Descargas.": "It was left in Downloads.",
+        # Recorrido guiado (ui/tour.py)
+        'Ver el recorrido por la aplicación':
+            'Take the tour of the app',
+        '¡Bienvenido a PDF Manager!':
+            'Welcome to PDF Manager!',
+        'En un minuto te enseñamos dónde está cada cosa. Todo se hace en tu ordenador: tus PDF no se suben a internet.':
+            "In one minute we'll show you where everything is. Everything happens on your computer: your PDFs are never uploaded to the internet.",
+        'Añade tus archivos':
+            'Add your files',
+        'Arrastra aquí tus PDF o fotos, pulsa «Añadir archivos» o pega el enlace de un PDF y pulsa Enter. En la lista puedes arrastrarlos para cambiar el orden y abrirlos con doble clic.':
+            'Drag your PDFs or photos here, click “Add files” or paste a link to a PDF and press Enter. In the list you can drag them to change the order and double-click to open them.',
+        'Las herramientas':
+            'The tools',
+        'Están ordenadas por grupos. Puedes pulsar una aunque todavía no hayas añadido nada: te pedirá el PDF después.':
+            'They are sorted into groups. You can click one even before adding anything: it will ask you for the PDF afterwards.',
+        '¿No encuentras algo?':
+            "Can't find something?",
+        'Escríbelo aquí: «firmar», «comprimir», «formulario»… También encuentra las funciones que están dentro del Editor.':
+            'Type it here: “sign”, “compress”, “form”… It also finds the functions that live inside the Editor.',
+        'Guardar el resultado':
+            'Save the result',
+        '«Guardar como…» guarda una copia de tus archivos y «Unir» los junta en un solo PDF. «Limpiar todo» vacía la lista para empezar de nuevo.':
+            '“Save as…” saves a copy of your files and “Merge” joins them into a single PDF. “Clear all” empties the list so you can start again.',
+        'Cada herramienta que aplicas queda apuntada. Guarda esos pasos como workflow y repítelos con otros archivos en un clic.':
+            'Every tool you apply is noted down. Save those steps as a workflow and repeat them on other files in one click.',
+        'Idioma, tema y ayuda':
+            'Language, theme and help',
+        'Envíanos comentarios, cambia el idioma o el modo claro/oscuro. Con «?» puedes volver a ver este recorrido cuando quieras.':
+            'Send us feedback, change the language or switch between light and dark mode. With “?” you can watch this tour again whenever you like.',
+        'No mostrar más':
+            "Don't show again",
+        'No volver a enseñar el recorrido al abrir la aplicación. Siempre puedes verlo con el botón «?».':
+            "Don't show the tour when the app opens. You can always watch it with the “?” button.",
+        'Saltar':
+            'Skip',
+        'Cerrar por ahora; volverá a salir la próxima vez que abras la aplicación.':
+            'Close for now; it will show up again the next time you open the app.',
+        'Atrás':
+            'Back',
+        '¡A trabajar!':
+            "Let's get started!",
+        '{n} de {total}':
+            '{n} of {total}',
     },
     "pt": {
         "Buscar una función… (p. ej. «firmar», «formulario», «numerar»)":
@@ -2373,6 +2416,49 @@ TR = {
         "Se ha abierto tu navegador con el mensaje ya redactado: revísalo y envíalo.": "O navegador foi aberto com a mensagem já escrita: revise e envie.",
         "Copiado al portapapeles.": "Copiado para a área de transferência.",
         "Se ha dejado en Descargas.": "Foi deixado em Downloads.",
+        # Recorrido guiado (ui/tour.py)
+        'Ver el recorrido por la aplicación':
+            'Ver o tour pelo aplicativo',
+        '¡Bienvenido a PDF Manager!':
+            'Bem-vindo ao PDF Manager!',
+        'En un minuto te enseñamos dónde está cada cosa. Todo se hace en tu ordenador: tus PDF no se suben a internet.':
+            'Em um minuto mostramos onde fica cada coisa. Tudo acontece no seu computador: seus PDFs não são enviados para a internet.',
+        'Añade tus archivos':
+            'Adicione seus arquivos',
+        'Arrastra aquí tus PDF o fotos, pulsa «Añadir archivos» o pega el enlace de un PDF y pulsa Enter. En la lista puedes arrastrarlos para cambiar el orden y abrirlos con doble clic.':
+            'Arraste aqui seus PDFs ou fotos, clique em “Adicionar arquivos” ou cole o link de um PDF e pressione Enter. Na lista você pode arrastá-los para mudar a ordem e abri-los com clique duplo.',
+        'Las herramientas':
+            'As ferramentas',
+        'Están ordenadas por grupos. Puedes pulsar una aunque todavía no hayas añadido nada: te pedirá el PDF después.':
+            'Estão organizadas por grupos. Você pode clicar em uma mesmo sem ter adicionado nada: ela pedirá o PDF depois.',
+        '¿No encuentras algo?':
+            'Não encontra algo?',
+        'Escríbelo aquí: «firmar», «comprimir», «formulario»… También encuentra las funciones que están dentro del Editor.':
+            'Digite aqui: “assinar”, “comprimir”, “formulário”… Também encontra as funções que ficam dentro do Editor.',
+        'Guardar el resultado':
+            'Salvar o resultado',
+        '«Guardar como…» guarda una copia de tus archivos y «Unir» los junta en un solo PDF. «Limpiar todo» vacía la lista para empezar de nuevo.':
+            '“Salvar como…” salva uma cópia dos seus arquivos e “Unir” os junta em um único PDF. “Limpar tudo” esvazia a lista para começar de novo.',
+        'Cada herramienta que aplicas queda apuntada. Guarda esos pasos como workflow y repítelos con otros archivos en un clic.':
+            'Cada ferramenta que você aplica fica anotada. Salve esses passos como workflow e repita-os em outros arquivos com um clique.',
+        'Idioma, tema y ayuda':
+            'Idioma, tema e ajuda',
+        'Envíanos comentarios, cambia el idioma o el modo claro/oscuro. Con «?» puedes volver a ver este recorrido cuando quieras.':
+            'Envie comentários, mude o idioma ou o modo claro/escuro. Com “?” você pode rever este tour quando quiser.',
+        'No mostrar más':
+            'Não mostrar mais',
+        'No volver a enseñar el recorrido al abrir la aplicación. Siempre puedes verlo con el botón «?».':
+            'Não mostrar o tour ao abrir o aplicativo. Você sempre pode vê-lo com o botão “?”.',
+        'Saltar':
+            'Pular',
+        'Cerrar por ahora; volverá a salir la próxima vez que abras la aplicación.':
+            'Fechar por agora; ele voltará a aparecer na próxima vez que você abrir o aplicativo.',
+        'Atrás':
+            'Voltar',
+        '¡A trabajar!':
+            'Mãos à obra!',
+        '{n} de {total}':
+            '{n} de {total}',
     },
 }
 
