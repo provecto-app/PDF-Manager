@@ -3,7 +3,10 @@
 import os
 import sys
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+# Solo al ejecutar desde el código. En el programa compilado sobra y hace daño: pondría la carpeta de la app por
+# delante en sys.path y, en macOS, OpenCV se encontraría a sí mismo al cargar («recursion is detected»).
+if not getattr(sys, "frozen", False):
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 
 def _selftest(report_path: str) -> int:

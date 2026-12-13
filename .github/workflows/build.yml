@@ -97,7 +97,7 @@ jobs:
         run: pip install -r requirements.txt
 
       # rapidocr arrastra «opencv-python», que se instala encima de «opencv-python-headless» (las dos son el módulo
-      # cv2). Mezcladas, la app compilada no lo puede cargar («recursion is detected»): se deja solo una, la 4.x.
+      # cv2). Para que no se pisen, se deja solo la variante sin interfaz gráfica.
       - name: Dejar un solo OpenCV
         run: |
           pip uninstall -y opencv-python opencv-python-headless
