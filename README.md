@@ -37,6 +37,9 @@ Actions ([`.github/workflows/build.yml`](.github/workflows/build.yml)), gratis e
 - **A mano:** pestaña *Actions* → *Instaladores* → *Run workflow*. Los archivos quedan en *Artifacts*.
 - **Al publicar una versión:** `git tag v1.1.0 && git push origin v1.1.0` crea la *Release* con los archivos, incluido el instalador de Windows.
 
+Enlaces que apuntan siempre a la última versión, bajo `https://github.com/provecto-app/PDF-Manager/releases/latest/download/`:
+`PDFManager-Windows.exe`, `PDFManager-macOS-AppleSilicon.dmg`, `PDFManager-macOS-Intel.dmg` y `PDFManager-Linux.AppImage`.
+
 Se generan:
 
 | Sistema | Archivo |

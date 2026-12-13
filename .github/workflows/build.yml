@@ -183,6 +183,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
         run: |
+          # Copias sin número de versión, para enlazar desde la web siempre la última:
+          #   https://github.com/<repo>/releases/latest/download/<nombre>
+          cp out/PDFManager-Setup-*.exe     out/PDFManager-Windows.exe
+          cp out/*-macos-arm64.dmg          out/PDFManager-macOS-AppleSilicon.dmg
+          cp out/*-macos-x86_64.dmg         out/PDFManager-macOS-Intel.dmg
+          cp out/*-x86_64.AppImage          out/PDFManager-Linux.AppImage
           ls -l out
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload "$TAG" out/* --clobber --repo "$GITHUB_REPOSITORY"
