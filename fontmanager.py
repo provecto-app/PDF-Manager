@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 fontmanager.py — Detecta las fuentes de un PDF que no están instaladas y las descarga
-de Google Fonts, instalándolas solo en el programa o también en Windows (solo para el
-usuario actual: no hace falta ser administrador).
+de Google Fonts, instalándolas solo en el programa o también en el sistema (Windows, macOS o Linux; solo para
+el usuario actual: no hace falta ser administrador).
 
 Solo se ofrecen fuentes que Google publica con licencia libre. Las de Microsoft, Adobe o
 de pago (Arial, Calibri, Helvetica…) no se pueden descargar: ahí se usa la más parecida.
@@ -13,6 +13,8 @@ import json
 import os
 import re
 import shutil
+import subprocess
+import sys
 from pathlib import Path
 
 import net
@@ -188,6 +190,28 @@ def download_family(info: dict, wanted_styles: set, progress=None, dest_root: Pa
         progress(len(files), len(files), "")
     winfonts.refresh_installed_fonts()
     return paths
+
+
+# ── Instalación en el sistema (solo el usuario actual) ────────────────────
+def install_in_system(paths: list[Path]) -> int:
+    """Instala las fuentes para todos los programas del usuario, sin permisos de administrador: en Windows, en su
+    carpeta de fuentes y su registro; en macOS, en ~/Library/Fonts; en Linux, en ~/.local/share/fonts (y avisa a
+    fontconfig). Devuelve cuántas instaló."""
+    if sys.platform == "win32":
+        return install_in_windows(paths)
+    dest = winfonts.user_system_fonts_dir()
+    dest.mkdir(parents=True, exist_ok=True)
+    n = 0
+    for p in paths:
+        shutil.copy2(p, dest / p.name)
+        n += 1
+    if sys.platform != "darwin" and shutil.which("fc-cache"):
+        try:
+            subprocess.run(["fc-cache", "-f", str(dest)], capture_output=True, timeout=60)
+        except Exception:
+            pass
+    winfonts.refresh_installed_fonts()
+    return n
 
 
 # ── Instalación en Windows (solo el usuario actual) ───────────────────────

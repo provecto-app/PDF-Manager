@@ -12,8 +12,7 @@ Más información: <https://provecto.app>
 Requiere Python 3.12 o superior.
 
 ```bash
-pip install PySide6 PyMuPDF pillow numpy opencv-python-headless rapidocr onnxruntime \
-            pdf2docx python-docx openpyxl pyhanko fonttools pypdf requests
+pip install -r requirements.txt
 python PDF.py
 ```
 
@@ -24,10 +23,37 @@ pip install pyinstaller
 pyinstaller PDF.spec --noconfirm
 ```
 
-El resultado queda en `dist/PDFManager/`.
+El resultado queda en `dist/PDFManager/`. Para comprobar que el ejecutable trae todo lo que necesita (OCR, PDF a
+Word, verificación de firmas…): `dist/PDFManager/PDFManager --selftest informe.txt`.
 
 Para el instalador de Windows (Inno Setup), ver [`installer.iss`](installer.iss). Para publicar en la
 **Microsoft Store** (paquete MSIX), ver [`msix/README.md`](msix/README.md).
+
+## Linux y macOS
+
+El mismo `PDF.spec` sirve para Linux y macOS, pero cada versión se crea en su propio sistema. Lo hace GitHub
+Actions ([`.github/workflows/build.yml`](.github/workflows/build.yml)), gratis en un repositorio público:
+
+- **A mano:** pestaña *Actions* → *Paquetes Linux y macOS* → *Run workflow*. Los archivos quedan en *Artifacts*.
+- **Al publicar una versión:** `git tag v1.0.1 && git push origin v1.0.1` crea la *Release* con los archivos.
+
+Se generan:
+
+| Sistema | Archivo |
+|---|---|
+| Linux x86_64 | `PDFManager-<versión>-x86_64.AppImage` (y un `.tar.gz` con la carpeta) |
+| macOS Apple Silicon | `PDFManager-<versión>-macos-arm64.dmg` |
+| macOS Intel | `PDFManager-<versión>-macos-x86_64.dmg` |
+
+**Linux:** dar permiso de ejecución al AppImage (`chmod +x PDFManager-*.AppImage`) y abrirlo.
+
+**macOS:** la app no está firmada por Apple (eso requiere una cuenta de pago), así que la primera vez macOS no la
+deja abrir. Se arrastra a *Aplicaciones*, se intenta abrir una vez y, en *Ajustes del Sistema → Privacidad y
+seguridad*, se pulsa **«Abrir igualmente»**. Después ya se abre normalmente.
+
+En los tres sistemas la configuración, las firmas y los idiomas de OCR descargados se guardan en la carpeta del
+usuario: `%APPDATA%\PDFManager` (Windows), `~/Library/Application Support/PDFManager` (macOS) y
+`~/.config/PDFManager` (Linux).
 
 ## Conexiones a internet
 

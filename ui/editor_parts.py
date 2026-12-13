@@ -616,7 +616,7 @@ class CopyDialog(QDialog):
 
     def _export(self):
         tables = [b.rows for b in self.blocks if b.kind == "table"]
-        dest, _ = QFileDialog.getSaveFileName(self, tr("Guardar tablas"), str(Path.home() / "Downloads" / "tablas.xlsx"),
+        dest, _ = QFileDialog.getSaveFileName(self, tr("Guardar tablas"), str(be.DOWNLOADS / "tablas.xlsx"),
                                               tr("Excel (*.xlsx)"))
         if not dest:
             return

@@ -3,7 +3,7 @@
 signature_pad.py — Crear una firma (dibujada con el ratón, escrita con letra manuscrita o a partir
 de una imagen), guardarla para reutilizarla y devolverla como PNG con fondo transparente.
 
-Las firmas guardadas viven en %APPDATA%\\PDFManager\\signatures. Nada sale del ordenador.
+Las firmas guardadas viven en la carpeta de datos del programa (userdirs.data_dir()/signatures). Nada sale del ordenador.
 """
 import json
 import os
@@ -17,6 +17,7 @@ from PySide6.QtWidgets import (QCheckBox, QDialog, QFileDialog, QHBoxLayout, QLa
                                QListWidgetItem, QPushButton, QSlider, QTabWidget, QVBoxLayout, QWidget)
 
 from theme import TEXT, ACCENT, BORDER
+import userdirs
 
 COLORS = {"Negro": "#111111", "Azul oscuro": "#1B2A6B", "Azul": "#1E50C8"}
 SCRIPT_FONTS = ["Segoe Script", "Ink Free", "Lucida Handwriting", "Brush Script MT", "Segoe Print", "Mistral",
@@ -25,7 +26,7 @@ SCRIPT_FONTS = ["Segoe Script", "Ink Free", "Lucida Handwriting", "Brush Script 
 
 
 def signatures_dir() -> Path:
-    return Path(os.environ.get("APPDATA") or Path.home()) / "PDFManager" / "signatures"
+    return userdirs.data_dir() / "signatures"
 
 
 def list_saved() -> list[Path]:

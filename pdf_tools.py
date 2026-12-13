@@ -17,8 +17,9 @@ from pathlib import Path
 
 import fitz
 import numfix
+import userdirs
 
-DOWNLOADS = Path.home() / "Downloads"
+DOWNLOADS = userdirs.downloads_dir()
 
 
 class ToolError(Exception):
@@ -897,8 +898,11 @@ def office_engines() -> dict:
                 found[key] = r.returncode == 0
             except Exception:
                 pass
-    for cand in (shutil.which("soffice"), r"C:\Program Files\LibreOffice\program\soffice.exe",
-                 r"C:\Program Files (x86)\LibreOffice\program\soffice.exe"):
+    for cand in (shutil.which("soffice"), shutil.which("libreoffice"),
+                 r"C:\Program Files\LibreOffice\program\soffice.exe",
+                 r"C:\Program Files (x86)\LibreOffice\program\soffice.exe",
+                 "/Applications/LibreOffice.app/Contents/MacOS/soffice",
+                 str(Path.home() / "Applications" / "LibreOffice.app" / "Contents" / "MacOS" / "soffice")):
         if cand and os.path.exists(cand):
             found["libreoffice"] = cand
             break
@@ -981,6 +985,8 @@ def run_installer(path: str):
     falta. No instala nada en silencio."""
     if os.name == "nt":
         os.startfile(path)
+    elif sys.platform == "darwin":
+        subprocess.Popen(["open", path])
     else:
         subprocess.Popen(["xdg-open", path])
 
@@ -1374,12 +1380,12 @@ TESSDATA_FAST_URL = "https://raw.githubusercontent.com/tesseract-ocr/tessdata_fa
 
 
 def user_tessdata_dir() -> Path:
-    return Path(os.environ.get("APPDATA") or Path.home()) / "PDFManager" / "tessdata"
+    return userdirs.data_dir() / "tessdata"
 
 
 def best_tessdata_dir() -> Path:
     """Datos de idioma de alta precisión (tessdata_best): más lentos, pero leen mejor el texto borroso."""
-    return Path(os.environ.get("APPDATA") or Path.home()) / "PDFManager" / "tessdata_best"
+    return userdirs.data_dir() / "tessdata_best"
 
 
 def best_available(lang: str) -> bool:
@@ -1393,6 +1399,8 @@ def tessdata_dirs() -> list:
     base = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
     dirs += [base / "tessdata", Path(sys.executable).parent / "tessdata", user_tessdata_dir()]
     for p in (r"C:\Program Files\Tesseract-OCR\tessdata", r"C:\Program Files (x86)\Tesseract-OCR\tessdata",
+              "/opt/homebrew/share/tessdata", "/usr/local/share/tessdata", "/usr/share/tessdata",
+              "/usr/share/tesseract-ocr/5/tessdata", "/usr/share/tesseract-ocr/4.00/tessdata",
               os.environ.get("TESSDATA_PREFIX") or ""):
         if p:
             dirs.append(Path(p))
@@ -1423,9 +1431,10 @@ def _ascii_tessdata(languages: list, avail: dict, precise: bool = False) -> str:
     una carpeta de usuario con tilde). Se copian los idiomas pedidos a una carpeta de ruta sencilla y se usa esa.
     Con `precise`, cada idioma usa sus datos de alta precisión si están descargados (y si no, los normales)."""
     sub = "tessdata_hq" if precise else "tessdata"
-    cands = [Path(tempfile.gettempdir()) / ("pdfm_" + sub),
-             Path(os.environ.get("ProgramData", r"C:\ProgramData")) / "PDFManager" / sub,
-             Path(r"C:\Users\Public\PDFManager") / sub]
+    cands = [Path(tempfile.gettempdir()) / ("pdfm_" + sub)]
+    if os.name == "nt":
+        cands += [Path(os.environ.get("ProgramData", r"C:\ProgramData")) / "PDFManager" / sub,
+                  Path(r"C:\Users\Public\PDFManager") / sub]
     for d in cands:
         if not str(d).isascii():
             continue

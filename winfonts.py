@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """
-winfonts.py — Localiza fuentes instaladas en Windows (registro del sistema)
-y empareja el nombre PostScript de una fuente de un PDF (p.ej. "ArialMT",
+winfonts.py — Localiza fuentes instaladas (en Windows, por el registro del sistema; en macOS y
+Linux, buscando en sus carpetas de fuentes) y empareja el nombre PostScript de una fuente de un PDF (p.ej. "ArialMT",
 "TimesNewRomanPS-BoldMT") con el archivo .ttf/.otf instalado más parecido,
 para poder insertar texto nuevo respetando la fuente original del PDF.
 
@@ -11,6 +11,7 @@ import os
 import re
 from functools import lru_cache
 from pathlib import Path
+import userdirs
 
 try:
     import winreg
@@ -20,7 +21,7 @@ except ImportError:
 
 def app_fonts_dir() -> Path:
     """Carpeta de fuentes del programa (descargadas desde él, sin tocar Windows)."""
-    return Path(os.environ.get("APPDATA") or Path.home()) / "PDFManager" / "fonts"
+    return userdirs.data_dir() / "fonts"
 
 
 # Fuente de Microsoft → sustituta libre (Google Fonts) con las mismas medidas.
@@ -29,6 +30,49 @@ SUBSTITUTES = {"calibri": "Carlito", "cambria": "Caladea", "arial": "Arimo", "he
 
 FONTS_DIR = Path(r"C:\Windows\Fonts")
 LOCAL_FONTS_DIR = Path.home() / "AppData" / "Local" / "Microsoft" / "Windows" / "Fonts"
+
+
+def system_font_dirs() -> list[Path]:
+    """Carpetas de fuentes de macOS y Linux, de la del sistema a la del usuario (la del usuario manda)."""
+    import sys
+    home = Path.home()
+    if sys.platform == "darwin":
+        return [Path("/System/Library/Fonts"), Path("/Library/Fonts"), home / "Library" / "Fonts"]
+    data_home = Path(os.environ.get("XDG_DATA_HOME") or home / ".local" / "share")
+    dirs = [Path("/usr/share/fonts"), Path("/usr/local/share/fonts")]
+    dirs += [Path(d) / "fonts" for d in (os.environ.get("XDG_DATA_DIRS") or "").split(":")
+             if d and Path(d) / "fonts" not in dirs]
+    return dirs + [home / ".fonts", data_home / "fonts"]
+
+
+def user_system_fonts_dir() -> Path:
+    """Dónde instalar una fuente para todos los programas del usuario en macOS y Linux (sin permisos de
+    administrador)."""
+    import sys
+    if sys.platform == "darwin":
+        return Path.home() / "Library" / "Fonts"
+    return Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share") / "fonts"
+
+
+_FONT_PATTERNS = ("*.ttf", "*.otf", "*.ttc", "*.TTF", "*.OTF", "*.TTC")
+
+
+def _scan_font_dirs(dirs: list[Path]) -> dict[str, str]:
+    """nombre -> archivo de las fuentes de esas carpetas (con subcarpetas). Las últimas carpetas mandan."""
+    out: dict[str, str] = {}
+    for root in dirs:
+        if not root.is_dir():
+            continue
+        files: set[Path] = set()
+        for pattern in _FONT_PATTERNS:
+            try:
+                files.update(root.rglob(pattern))
+            except OSError:
+                pass
+        for path in sorted(files):
+            for k in _font_keys(path):
+                out[k] = str(path)
+    return out
 
 
 def _read_registry_fonts(hive, subkey: str) -> dict[str, str]:
@@ -94,7 +138,10 @@ def list_installed_fonts() -> dict[str, str]:
     Se cachea: el registro solo se lee una vez por sesión del programa
     ('precargar las fuentes de Windows')."""
     fonts: dict[str, str] = {}
-    if not HAS_WINREG:
+    if not HAS_WINREG:                                 # macOS y Linux: se buscan en sus carpetas de fuentes
+        fonts.update(_scan_font_dirs(system_font_dirs()))
+        for key, path in _scan_app_fonts().items():   # fuentes descargadas por el programa
+            fonts.setdefault(key, path)
         return fonts
 
     sys_fonts = _read_registry_fonts(
@@ -122,7 +169,7 @@ def list_installed_fonts() -> dict[str, str]:
 
 
 def refresh_installed_fonts() -> dict[str, str]:
-    """Fuerza releer el registro (por si el usuario acaba de instalar una fuente)."""
+    """Fuerza releer las fuentes instaladas (por si el usuario acaba de instalar una)."""
     list_installed_fonts.cache_clear()
     return list_installed_fonts()
 

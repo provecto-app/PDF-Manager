@@ -1,0 +1,15 @@
+[Desktop Entry]
+Type=Application
+Name=PDF Manager
+GenericName=PDF Editor
+GenericName[es]=Editor de PDF
+GenericName[pt]=Editor de PDF
+Comment=Work with PDF files without uploading anything: merge, split, edit, compress, OCR and more
+Comment[es]=Trabaja con PDF sin subir nada a internet: unir, dividir, editar, comprimir, OCR y más
+Comment[pt]=Trabalhe com PDF sem enviar nada para a internet: unir, dividir, editar, comprimir, OCR e mais
+Exec=PDFManager %F
+Icon=pdfmanager
+Terminal=false
+Categories=Office;Viewer;Graphics;
+MimeType=application/pdf;
+Keywords=PDF;merge;split;OCR;sign;

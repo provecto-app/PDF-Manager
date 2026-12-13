@@ -11,6 +11,7 @@ import uuid
 from pathlib import Path
 
 import backend as be
+import userdirs
 
 # Parámetros de texto que se pueden marcar como "preguntar al ejecutar".
 PROMPTABLE: dict[str, dict[str, str]] = {
@@ -227,10 +228,9 @@ def run_workflow(steps: list[dict], input_paths: list[str],
     return [c for c in current if c], warnings
 
 
-# ── Guardado (JSON en %APPDATA%\PDFManager) ───────────────────────────────
+# ── Guardado (JSON en la carpeta de datos: ver userdirs.py) ─────────────────
 def storage_path() -> Path:
-    base = Path(os.environ.get("APPDATA") or Path.home())
-    return base / "PDFManager" / "workflows.json"
+    return userdirs.data_dir() / "workflows.json"
 
 
 def load_workflows(path: Path | None = None) -> list[dict]:

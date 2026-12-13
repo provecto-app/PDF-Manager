@@ -14,6 +14,7 @@ from PySide6.QtGui import QColor, QFont, QFontDatabase, QFontMetricsF, QImage, Q
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QHBoxLayout, QLabel, QLineEdit, QPushButton, QVBoxLayout)
 
 from theme import TEXT
+import userdirs
 
 PRESETS = [("APROBADO", "#1E8E3E"), ("RECHAZADO", "#C5221F"), ("REVISADO", "#1E8E3E"), ("RECIBIDO", "#1A5FD0"),
            ("BORRADOR", "#6B7280"), ("CONFIDENCIAL", "#C5221F"), ("URGENTE", "#E8710A"), ("PAGADO", "#1E8E3E"),
@@ -24,7 +25,7 @@ DATE_MODES = (("none", "Sin fecha"), ("date", "Fecha"), ("datetime", "Fecha y ho
 
 
 def _settings_path() -> Path:
-    return Path(os.environ.get("APPDATA") or Path.home()) / "PDFManager" / "stamp.json"
+    return userdirs.data_dir() / "stamp.json"
 
 
 def load_settings() -> dict:

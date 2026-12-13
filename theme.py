@@ -3,10 +3,11 @@
 import json
 import os
 from pathlib import Path
+import userdirs
 
 FONT_FAMILY = "Segoe UI, Inter, Arial, sans-serif"
 
-CONFIG_PATH = Path(os.environ.get("APPDATA") or Path.home()) / "PDFManager" / "config.json"
+CONFIG_PATH = userdirs.data_dir() / "config.json"
 
 PALETTES = {
     "dark": dict(

@@ -627,6 +627,13 @@ TR = {
         "Descargando «{fam}»: {name} ({i}/{n})": "Downloading “{fam}”: {name} ({i}/{n})",
         "«{fam}» descargada": "“{fam}” downloaded",
         "Instalando «{family}» en Windows…": "Installing “{family}” in Windows…",
+        # macOS y Linux
+        "Instalar solo en este programa (recomendado: no cambia nada en el sistema)":
+            "Install only in this program (recommended: doesn't change anything in the system)",
+        "Instalar también en el sistema (para todos tus programas; solo para tu usuario, sin permisos de "
+        "administrador)":
+            "Also install in the system (for all your programs; only for your user, no administrator rights)",
+        "Instalando «{family}» en el sistema…": "Installing “{family}” in the system…",
         "Edit – Editor visual": "Edit – Visual editor",
         "Clic sobre cualquier texto de la página para editarlo directamente, "
         "sobre la propia página. Enter hace una línea nueva, Ctrl+Enter confirma y Esc cancela. Usa la fuente original del "
@@ -1878,6 +1885,14 @@ TR = {
         "Descargando «{fam}»: {name} ({i}/{n})": "Baixando «{fam}»: {name} ({i}/{n})",
         "«{fam}» descargada": "«{fam}» baixada",
         "Instalando «{family}» en Windows…": "Instalando «{family}» no Windows…",
+        # macOS e Linux
+        "Instalar solo en este programa (recomendado: no cambia nada en el sistema)":
+            "Instalar somente neste programa (recomendado: não altera nada no sistema)",
+        "Instalar también en el sistema (para todos tus programas; solo para tu usuario, sin permisos de "
+        "administrador)":
+            "Instalar também no sistema (para todos os seus programas; apenas para o seu usuário, sem permissões "
+            "de administrador)",
+        "Instalando «{family}» en el sistema…": "Instalando «{family}» no sistema…",
         "Edit – Editor visual": "Edit – Editor visual",
         "Clic sobre cualquier texto de la página para editarlo directamente, "
         "sobre la propia página. Enter hace una línea nueva, Ctrl+Enter confirma y Esc cancela. Usa la fuente original del "

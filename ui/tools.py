@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 """Pantalla Herramientas: comprimir, proteger, marca de agua, reparar, convertir y OCR."""
 import os
+import sys
 from pathlib import Path
 
 from PySide6.QtCore import Qt, QTimer, QUrl
@@ -1087,8 +1088,9 @@ class ToolsPage(QWidget):
         usuario en la ventana del propio instalador (no se instala nada en silencio)."""
         if self._job is not None and self._job.isRunning():
             return
-        if appinfo.is_store_package():
-            # Las apps de la Store no deben descargar y abrir instaladores: se abre la página oficial
+        if appinfo.is_store_package() or sys.platform != "win32":
+            # Las apps de la Store no deben descargar y abrir instaladores, y el instalador que se descarga es el
+            # de Windows: en la Store, macOS y Linux se abre la página oficial
             QDesktopServices.openUrl(QUrl(LIBREOFFICE_DOWNLOAD_PAGE))
             QMessageBox.information(self, tr("Instalar LibreOffice"),
                                     tr("Se ha abierto la página oficial de LibreOffice en tu navegador. Cuando lo "

@@ -1,9 +1,16 @@
 # -*- mode: python ; coding: utf-8 -*-
 # PDF Manager by Provecto
 # Ejecutar con:  pyinstaller PDF.spec --noconfirm
+# Sirve para Windows, macOS y Linux, pero cada uno se crea en su propio sistema (PyInstaller no hace compilación
+# cruzada): Windows -> dist/PDFManager/PDFManager.exe; Linux -> dist/PDFManager/PDFManager;
+# macOS -> además dist/PDF Manager.app. Para Linux y macOS lo hace GitHub Actions: .github/workflows/build.yml.
 
+import re
+import sys
 from pathlib import Path
 from PyInstaller.utils.hooks import collect_all
+
+APP_VERSION = re.search(r'APP_VERSION\s*=\s*"([^"]+)"', Path("appinfo.py").read_text(encoding="utf-8")).group(1)
 
 datas = [
     ("tessdata", "tessdata"),                 # idiomas de OCR (pdf_tools.tessdata_dirs busca en _MEIPASS/tessdata)
@@ -17,7 +24,7 @@ binaries = []
 hiddenimports = [
     "i18n", "appinfo", "theme", "backend", "pdf_tools", "layout_tools", "numfix", "photo_fix",
     "workflows", "draft", "click_icons", "stamp_tool", "signature_pad", "form_tools",
-    "fontmanager", "winfonts", "annot_tools", "icons", "flow_layout", "net", "updates",
+    "fontmanager", "winfonts", "userdirs", "annot_tools", "icons", "flow_layout", "net", "updates",
     "ui.home", "ui.tools", "ui.edit_page", "ui.editor_view", "ui.editor_parts", "ui.ocr",
     "ui.organize", "ui.split", "ui.metadata", "ui.size_nup", "ui.compare", "ui.feedback", "ui.pick",
     "ui.ajuste", "ui.workflows_ui", "ui.widgets", "ui.common", "ui.tour",
@@ -68,7 +75,7 @@ exe = EXE(
     upx=False,                # UPX rompe DLLs de Qt y dispara antivirus
     console=False,            # sin ventana de terminal
     disable_windowed_traceback=False,
-    icon="provecto_icon.ico",
+    icon="provecto_icon.ico",   # en macOS PyInstaller lo convierte a .icns (con Pillow); en Linux no se usa
 )
 
 coll = COLLECT(
@@ -79,3 +86,25 @@ coll = COLLECT(
     upx=False,
     name="PDFManager",        # carpeta dist/PDFManager/
 )
+
+if sys.platform == "darwin":
+    # Aplicación de macOS: dist/PDF Manager.app (sin firma de Apple: PyInstaller le pone una firma «ad hoc»)
+    app = BUNDLE(
+        coll,
+        name="PDF Manager.app",
+        icon="provecto_icon.ico",
+        bundle_identifier="app.provecto.pdfmanager",
+        version=APP_VERSION,
+        info_plist={
+            "CFBundleDisplayName": "PDF Manager",
+            "CFBundleShortVersionString": APP_VERSION,
+            "NSHighResolutionCapable": True,
+            "LSMinimumSystemVersion": "11.0",
+            "CFBundleDocumentTypes": [{
+                "CFBundleTypeName": "PDF",
+                "CFBundleTypeRole": "Editor",
+                "LSHandlerRank": "Alternate",
+                "LSItemContentTypes": ["com.adobe.pdf"],
+            }],
+        },
+    )

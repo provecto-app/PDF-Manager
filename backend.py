@@ -18,6 +18,7 @@ from pathlib import Path
 from pypdf import PdfReader, PdfWriter
 
 import winfonts
+import userdirs
 
 try:
     import fitz  # PyMuPDF
@@ -31,8 +32,8 @@ try:
 except ImportError:
     HAS_PIL = False
 
-DOWNLOADS = Path.home() / "Downloads"
-DOWNLOADS.mkdir(exist_ok=True)
+DOWNLOADS = userdirs.downloads_dir()
+DOWNLOADS.mkdir(parents=True, exist_ok=True)
 
 # Paleta categórica: colores claramente distinguibles entre sí (no solo
 # tonos tierra de la marca) para identificar de un vistazo de qué PDF viene

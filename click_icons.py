@@ -8,6 +8,7 @@ from pathlib import Path
 
 from PySide6.QtCore import Qt, QBuffer, QByteArray, QIODevice, QPointF, QRectF
 from PySide6.QtGui import QColor, QImage, QPainter, QPainterPath, QPen, QPolygonF
+import userdirs
 
 DARK = QColor("#1C1409")
 LIGHT = QColor("#FFFFFF")
@@ -92,7 +93,7 @@ def _polar(c, ang_deg, r):
 
 
 def custom_dir() -> Path:
-    return Path(os.environ.get("APPDATA") or Path.home()) / "PDFManager" / "click_icons"
+    return userdirs.data_dir() / "click_icons"
 
 
 def list_custom() -> list:

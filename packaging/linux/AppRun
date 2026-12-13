@@ -1,0 +1,4 @@
+#!/bin/sh
+# Punto de entrada del AppImage: abre el programa que PyInstaller dejó en usr/lib/pdfmanager.
+HERE="$(dirname "$(readlink -f "$0")")"
+exec "$HERE/usr/lib/pdfmanager/PDFManager" "$@"

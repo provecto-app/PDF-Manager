@@ -90,7 +90,9 @@ Invoke-Tool $makepri @("createconfig", "/cf", $priconfig, "/dq", "es-ES", "/pv",
 Invoke-Tool $makepri @("new", "/pr", $stage, "/cf", $priconfig, "/of", (Join-Path $stage "resources.pri"), "/o")
 
 # ── 4. Paquete ──
-$out = Join-Path $Root "dist\PDFManager-$Version-x64.msix"
+# La versión de pruebas lleva otro nombre para no pisar el paquete de la Store
+$sufijo = if ($TestSign) { "-pruebas" } else { "" }
+$out = Join-Path $Root "dist\PDFManager-$Version-x64$sufijo.msix"
 Invoke-Tool $makeappx @("pack", "/d", $stage, "/p", $out, "/o")
 
 # ── 5. (Opcional) Firma de pruebas para instalarlo en este PC ──

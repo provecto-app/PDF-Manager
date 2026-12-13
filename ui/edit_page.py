@@ -105,8 +105,9 @@ class _FontDownloadWorker(QThread):
                         tr("Descargando «{fam}»: {name} ({i}/{n})", fam=fam, name=name, i=i + 1, n=n) if name
                         else tr("«{fam}» descargada", fam=fam)))
                 if self.to_windows:
-                    self.progress.emit(tr("Instalando «{family}» en Windows…", family=family))
-                    fm.install_in_windows(paths)
+                    self.progress.emit(tr("Instalando «{family}» en Windows…", family=family) if sys.platform == "win32"
+                                       else tr("Instalando «{family}» en el sistema…", family=family))
+                    fm.install_in_system(paths)
                 installed.append(info["family"])
             self.done.emit(installed)
         except OSError as e:
@@ -154,9 +155,14 @@ class FontDownloadDialog(QDialog):
         self.search_btn.clicked.connect(self._search_web)
         lay.addWidget(self.search_btn, 0, Qt.AlignLeft)
 
-        self.opt_app = QRadioButton(tr("Instalar solo en este programa (recomendado: no cambia nada en Windows)"))
-        self.opt_win = QRadioButton(tr("Instalar también en Windows (para todos tus programas; solo para tu "
-                                    "usuario, sin permisos de administrador)"))
+        if sys.platform == "win32":
+            self.opt_app = QRadioButton(tr("Instalar solo en este programa (recomendado: no cambia nada en Windows)"))
+            self.opt_win = QRadioButton(tr("Instalar también en Windows (para todos tus programas; solo para tu "
+                                        "usuario, sin permisos de administrador)"))
+        else:
+            self.opt_app = QRadioButton(tr("Instalar solo en este programa (recomendado: no cambia nada en el sistema)"))
+            self.opt_win = QRadioButton(tr("Instalar también en el sistema (para todos tus programas; solo para tu "
+                                        "usuario, sin permisos de administrador)"))
         self.opt_app.setChecked(True)
         lay.addWidget(self.opt_app)
         lay.addWidget(self.opt_win)
@@ -1025,7 +1031,7 @@ class EditPage(QWidget):
             self.win.snack(tr("No se pudo leer el adjunto."), "error")
             return
         name, data = got
-        dest, _ = QFileDialog.getSaveFileName(self, tr("Guardar adjunto"), str(Path.home() / "Downloads" / Path(name).name))
+        dest, _ = QFileDialog.getSaveFileName(self, tr("Guardar adjunto"), str(be.DOWNLOADS / Path(name).name))
         if dest:
             Path(dest).write_bytes(data)
             self.win.snack(tr("Adjunto guardado: {name}. No se abre solo: ábrelo tú si te fías de su origen.",
