@@ -99,7 +99,7 @@ if sys.platform == "darwin":
             "CFBundleDisplayName": "PDF Manager",
             "CFBundleShortVersionString": APP_VERSION,
             "NSHighResolutionCapable": True,
-            "LSMinimumSystemVersion": "11.0",
+            "LSMinimumSystemVersion": "14.0",   # lo que exigen Qt y OpenCV
             "CFBundleDocumentTypes": [{
                 "CFBundleTypeName": "PDF",
                 "CFBundleTypeRole": "Editor",

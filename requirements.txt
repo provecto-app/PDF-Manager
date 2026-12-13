@@ -6,7 +6,9 @@ pillow==12.3.0
 numpy==2.4.6
 opencv-python-headless==5.0.0.93
 rapidocr==3.10.0
-onnxruntime==1.30.0
+onnxruntime==1.30.0; sys_platform != "darwin" or platform_machine != "x86_64"
+# En Mac con Intel la última versión publicada es la 1.23.2
+onnxruntime==1.23.2; sys_platform == "darwin" and platform_machine == "x86_64"
 pdf2docx==0.5.13
 python-docx==1.2.0
 openpyxl==3.1.5

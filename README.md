@@ -47,7 +47,7 @@ Se generan:
 
 **Linux:** dar permiso de ejecución al AppImage (`chmod +x PDFManager-*.AppImage`) y abrirlo.
 
-**macOS:** la app no está firmada por Apple (eso requiere una cuenta de pago), así que la primera vez macOS no la
+**macOS** (14 o posterior): la app no está firmada por Apple (eso requiere una cuenta de pago), así que la primera vez macOS no la
 deja abrir. Se arrastra a *Aplicaciones*, se intenta abrir una vez y, en *Ajustes del Sistema → Privacidad y
 seguridad*, se pulsa **«Abrir igualmente»**. Después ya se abre normalmente.
 
