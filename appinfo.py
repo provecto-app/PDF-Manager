@@ -4,7 +4,7 @@ import platform
 import sys
 
 APP_NAME = "PDF Manager by Provecto"
-APP_VERSION = "1.0.1"
+APP_VERSION = "1.1.0"
 REPO_URL = "https://github.com/provecto-app/PDF-Manager"
 ISSUES_NEW_URL = REPO_URL + "/issues/new"
 FEEDBACK_EMAIL = ""      # si se rellena, el formulario ofrece también «Enviar por correo»

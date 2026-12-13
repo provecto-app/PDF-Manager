@@ -34,8 +34,8 @@ Para el instalador de Windows (Inno Setup), ver [`installer.iss`](installer.iss)
 El mismo `PDF.spec` sirve para Linux y macOS, pero cada versión se crea en su propio sistema. Lo hace GitHub
 Actions ([`.github/workflows/build.yml`](.github/workflows/build.yml)), gratis en un repositorio público:
 
-- **A mano:** pestaña *Actions* → *Paquetes Linux y macOS* → *Run workflow*. Los archivos quedan en *Artifacts*.
-- **Al publicar una versión:** `git tag v1.0.1 && git push origin v1.0.1` crea la *Release* con los archivos.
+- **A mano:** pestaña *Actions* → *Instaladores* → *Run workflow*. Los archivos quedan en *Artifacts*.
+- **Al publicar una versión:** `git tag v1.1.0 && git push origin v1.1.0` crea la *Release* con los archivos, incluido el instalador de Windows.
 
 Se generan:
 
