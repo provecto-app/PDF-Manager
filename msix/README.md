@@ -86,8 +86,8 @@ La revisión suele tardar entre unas horas y unos días.
 
 ### Cada versión nueva
 
-1. Sube `APP_VERSION` en `appinfo.py`. La Store exige que cada versión sea mayor que la anterior.
-2. `.\msix\build_msix.ps1 -Build`
+1. Sube `APP_VERSION` en `appinfo.py` (y en `installer.iss`). La Store exige que cada versión sea mayor que la anterior.
+2. `.\msix\build_msix.ps1 -Build`, o descarga el `.msix` que crea GitHub Actions (*Artifacts* → `microsoft-store`), sin instalar nada en tu PC.
 3. Nuevo envío en Partner Center con el `.msix` nuevo.
 
 ## Qué cambia en la versión de la Store

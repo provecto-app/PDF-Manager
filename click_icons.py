@@ -2,7 +2,6 @@
 """click_icons.py — Iconos de «haz clic aquí» (cursor y mano, con distintos efectos) para poner sobre un enlace.
 Se dibujan con Qt en un lienzo cuadrado con margen, de modo que se pueden girar sin cortarse."""
 import math
-import os
 import time
 from pathlib import Path
 

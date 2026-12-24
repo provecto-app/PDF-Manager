@@ -47,3 +47,13 @@ def downloads_dir() -> Path:
         if xdg:
             return xdg
     return Path.home() / "Downloads"
+
+
+def unique_path(path: Path) -> Path:
+    """La misma ruta si está libre; si ya existe, «nombre (2).pdf», «nombre (3).pdf»… Ningún resultado pisa otro."""
+    path = Path(path)
+    cand, n = path, 2
+    while cand.exists():
+        cand = path.with_name(f"{path.stem} ({n}){path.suffix}")
+        n += 1
+    return cand

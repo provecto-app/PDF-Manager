@@ -1,8 +1,6 @@
 # -*- coding: utf-8 -*-
 """Traducción de los textos que ve el usuario (no del código). El español es el idioma
 base: las claves de TR son el texto español tal cual aparece en la interfaz."""
-import json
-
 import theme   # reutiliza la misma ruta de configuración que la paleta de colores
 
 LANGS = ["es", "en", "pt"]
@@ -10,31 +8,13 @@ LANG_NAMES = {"es": "Español", "en": "English", "pt": "Português"}
 
 
 def load_lang() -> str:
-    try:
-        data = json.loads(theme.CONFIG_PATH.read_text(encoding="utf-8"))
-        lang = data.get("lang")
-        if lang in LANGS:
-            return lang
-    except Exception:
-        pass
-    return "es"
+    lang = theme.read_config().get("lang")
+    return lang if lang in LANGS else "es"
 
 
 def save_lang(lang: str) -> None:
-    if lang not in LANGS:
-        return
-    try:
-        theme.CONFIG_PATH.parent.mkdir(parents=True, exist_ok=True)
-        data = {}
-        if theme.CONFIG_PATH.is_file():
-            try:
-                data = json.loads(theme.CONFIG_PATH.read_text(encoding="utf-8"))
-            except Exception:
-                data = {}
-        data["lang"] = lang
-        theme.CONFIG_PATH.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
-    except Exception:
-        pass
+    if lang in LANGS:
+        theme.update_config(lang=lang)
 
 
 def next_lang(current: str) -> str:
@@ -1307,6 +1287,244 @@ TR = {
         # Versión de la Microsoft Store
         'Se ha abierto la página oficial de LibreOffice en tu navegador. Cuando lo hayas instalado, vuelve aquí y pulsa «Ya lo instalé: comprobar».':
             'The official LibreOffice page has opened in your browser. Once you have installed it, come back here and click “I already installed it: check”.',
+        'Todos los archivos juntos (navegar como en un merge)':
+            'All the files together (browse them as one merged document)',
+        'Se reiniciará la aplicación para aplicar el modo claro. ¿Continuar?':
+            'The app will restart to apply light mode. Continue?',
+        'Se reiniciará la aplicación para aplicar el modo oscuro. ¿Continuar?':
+            'The app will restart to apply dark mode. Continue?',
+        'Cambiar de modo':
+            'Change mode',
+        'No sé abrir: {shown}. Aceptados: PDF, fotos (JPG, PNG, TIFF, BMP, WEBP, GIF), texto, Markdown, HTML y, con LibreOffice, Word/Excel/PowerPoint.':
+            "I can't open: {shown}. Accepted: PDF, photos (JPG, PNG, TIFF, BMP, WEBP, GIF), text, Markdown, HTML and, with LibreOffice, Word/Excel/PowerPoint.",
+        'Convirtiendo {n} {word_file}{s} a PDF…':
+            'Converting {n} file(s) to PDF…',
+        'Guardar como':
+            'Save as',
+        '✓ Guardado: {name}':
+            '✓ Saved: {name}',
+        '¿Qué quieres ajustar?':
+            'What do you want to adjust?',
+        'Ejecutando «{name}»…':
+            'Running “{name}”…',
+        'No se pudo reiniciar la aplicación: ciérrala y ábrela tú.':
+            "The app couldn't restart: please close it and open it again.",
+        'No se pudo cargar: {name}':
+            "Couldn't load: {name}",
+        'PDF inválido: {name}':
+            'Invalid PDF: {name}',
+        '🔒 {name} tiene contraseña: desbloquéalo en Proteger antes de usarlo.':
+            '🔒 {name} is password-protected: unlock it in Protect before using it.',
+        '✓ {name} ({pages} pág.)':
+            '✓ {name} ({pages} pp.)',
+        'Tienes cambios sin guardar en el editor. ¿Guardarlos antes de salir?':
+            'You have unsaved changes in the editor. Save them before leaving?',
+        'Recuperar trabajo anterior':
+            'Recover previous work',
+        'La aplicación se cerró sin guardar «{name}» (borrador del {when}).\n¿Quieres continuar con el trabajo anterior?':
+            'The app closed without saving “{name}” (draft from {when}).\nDo you want to continue with your previous work?',
+        '✓ {name} — guardado en Descargas. Puedes guardarlo como o seguir con otra herramienta.':
+            '✓ {name} — saved in Downloads. You can save it as another file or carry on with another tool.',
+        'Añade al menos un PDF':
+            'Add at least one PDF',
+        '«{name}» tiene contraseña: desbloquéalo en Proteger.':
+            '“{name}” is password-protected: unlock it in Protect.',
+        'Solo un archivo suelto':
+            'Just one file',
+        'Elegir archivo':
+            'Choose file',
+        '¿Qué PDF quieres ajustar?':
+            'Which PDF do you want to adjust?',
+        '✓ Ajuste: {name}':
+            '✓ Adjusted: {name}',
+        'PyMuPDF (fitz) no está instalado':
+            'PyMuPDF (fitz) is not installed',
+        'Aún no has aplicado ninguna herramienta':
+            "You haven't applied any tool yet",
+        'Ya está guardado':
+            'Already saved',
+        'Ya tienes el workflow «{name}» con exactamente estos pasos.':
+            'You already have the workflow “{name}” with exactly these steps.',
+        '✓ Workflow «{name}» guardado — lo tienes en Workflows':
+            "✓ Workflow “{name}” saved — you'll find it in Workflows",
+        'No se pudo guardar el workflow':
+            "Couldn't save the workflow",
+        'Ese workflow ya no existe: guárdalo como nuevo':
+            'That workflow no longer exists: save it as a new one',
+        'Añadir pasos a «{name}»':
+            'Add steps to “{name}”',
+        '✓ {n} paso(s) añadidos a «{name}»':
+            '✓ {n} step(s) added to “{name}”',
+        'Archivos para «{name}»':
+            'Files for “{name}”',
+        '✓ Workflow terminado: {n} archivo(s) en Descargas':
+            '✓ Workflow finished: {n} file(s) in Downloads',
+        'El workflow no generó ningún archivo':
+            "The workflow didn't produce any file",
+        'Avisos del workflow':
+            'Workflow warnings',
+        'Trabajo en marcha':
+            'Work in progress',
+        'Todavía se está procesando un archivo. Si sales ahora, ese resultado se pierde. ¿Salir de todos modos?':
+            'A file is still being processed. If you leave now, that result will be lost. Leave anyway?',
+        'No se pudo recuperar el borrador.':
+            "The draft couldn't be recovered.",
+        'Documento reabierto':
+            'Document reopened',
+        'No se pudieron unir: {e}':
+            "Couldn't merge them: {e}",
+        ' con tus cambios sin guardar.':
+            ' with your unsaved changes.',
+        'Error inesperado: {e}':
+            'Unexpected error: {e}',
+        'No se puede escribir en «{name}» (¿está abierto en otro programa?). Se ha dejado en Descargas.':
+            "Can't write to “{name}” (is it open in another program?). It has been left in Downloads.",
+        'Paso {i} de {n}: {label}':
+            'Step {i} of {n}: {label}',
+        'Para convertir Word, Excel o PowerPoint hace falta tener LibreOffice (gratuito, libreoffice.org) instalado; no lo he encontrado. Mientras tanto, abre el archivo en su programa y guárdalo como PDF (Archivo → Guardar como → PDF).':
+            "Converting Word, Excel or PowerPoint requires LibreOffice (free, libreoffice.org), and I couldn't find it. Meanwhile, open the file in its own program and save it as PDF (File → Save as → PDF).",
+        'No sé exportar a «{fmt}».':
+            "I can't export to “{fmt}”.",
+        'No encuentro una carpeta con ruta sencilla (sin tildes) donde preparar el idioma del OCR.':
+            "I can't find a folder with a simple path (no accents) where the OCR language can be prepared.",
+        'No sé abrir archivos «{ext}».':
+            "I can't open “{ext}” files.",
+        'Escribe una contraseña de apertura o quita algún permiso.':
+            'Enter an opening password or remove a permission.',
+        'La contraseña de propietario tiene que ser distinta de la de apertura: si no, los permisos no se aplican.':
+            "The owner password must be different from the opening one: otherwise the permissions don't apply.",
+        'Escribe el texto de la marca de agua o elige una imagen.':
+            'Enter the watermark text or choose an image.',
+        'Esas páginas no existen en este documento.':
+            "Those pages don't exist in this document.",
+        'Modo no válido.':
+            'Invalid mode.',
+        'No hay imágenes.':
+            'There are no images.',
+        'No se ha podido determinar la última versión de LibreOffice.':
+            "Couldn't determine the latest LibreOffice version.",
+        'El instalador descargado no tiene una firma válida de The Document Foundation, así que se ha borrado sin abrirlo. Puedes descargar LibreOffice tú desde libreoffice.org.':
+            "The downloaded installer doesn't carry a valid signature from The Document Foundation, so it was deleted without opening it. You can download LibreOffice yourself from libreoffice.org.",
+        'No se pudo convertir con {apps}: el archivo puede estar dañado, protegido con contraseña o ser de un formato que ese programa no abre.':
+            "Couldn't convert it with {apps}: the file may be damaged, password-protected or in a format that program can't open.",
+        'Este PDF tiene contraseña: desbloquéalo primero (en Proteger).':
+            'This PDF is password-protected: unlock it first (in Protect).',
+        'No se ha podido convertir este PDF a Word.':
+            "This PDF couldn't be converted to Word.",
+        'No se ha podido escribir el texto reconocido en el PDF.':
+            "The recognised text couldn't be written to the PDF.",
+        'Faltan los datos del idioma: {langs}':
+            'Language data missing: {langs}',
+        'Idioma no válido.':
+            'Invalid language.',
+        'El archivo descargado no parece un idioma válido.':
+            "The downloaded file doesn't look like a valid language.",
+        'Esta página es una imagen y no hay ningún idioma de OCR instalado (Herramientas → OCR).':
+            'This page is an image and no OCR language is installed (Tools → OCR).',
+        'No hay tablas que guardar.':
+            'There are no tables to save.',
+        'Este PDF tiene contraseña de apertura. Desbloquéalo primero (o escribe la contraseña).':
+            'This PDF needs a password to open. Unlock it first (or enter the password).',
+        'El archivo ya estaba bien comprimido: no se ha podido reducir más.':
+            "The file was already well compressed: it couldn't be reduced any further.",
+        'Contraseña incorrecta.':
+            'Wrong password.',
+        'Este PDF necesita su contraseña para abrirse.':
+            'This PDF needs its password to open.',
+        'Este PDF no tiene ninguna protección.':
+            'This PDF has no protection.',
+        'No se pudo leer la imagen de la marca de agua.':
+            "Couldn't read the watermark image.",
+        'No hay anotaciones ni campos de formulario que aplanar.':
+            'There are no annotations or form fields to flatten.',
+        'No se ha podido reparar: el archivo está demasiado dañado o no es un PDF.':
+            "It couldn't be repaired: the file is too damaged or isn't a PDF.",
+        'Falta la librería «pyhanko» para comprobar firmas.':
+            'The “pyhanko” library, needed to check signatures, is missing.',
+        'No se han podido leer las firmas de este PDF: {e}':
+            "This PDF's signatures couldn't be read: {e}",
+        'El archivo es demasiado largo: pasaría de {n} páginas.':
+            'The file is too long: it would exceed {n} pages.',
+        'No se pudo convertir ese archivo de texto.':
+            "That text file couldn't be converted.",
+        'No se pudo convertir ese archivo.':
+            "That file couldn't be converted.",
+        'No se ha podido comprobar la última versión de LibreOffice: {e}':
+            "Couldn't check the latest LibreOffice version: {e}",
+        'No se ha podido descargar el instalador de LibreOffice: {e}':
+            "Couldn't download the LibreOffice installer: {e}",
+        'El archivo descargado no parece el instalador de LibreOffice.':
+            "The downloaded file doesn't look like the LibreOffice installer.",
+        'No se ha podido comprobar la firma del instalador de LibreOffice, así que no se abrirá. Puedes descargarlo tú desde libreoffice.org.':
+            "The LibreOffice installer's signature couldn't be checked, so it won't be opened. You can download it yourself from libreoffice.org.",
+        'Este PDF no tiene texto reconocible (parece un escaneo): pásalo antes por OCR.':
+            'This PDF has no recognisable text (it looks like a scan): run OCR on it first.',
+        'Todas las páginas ya tienen texto: no hay nada que reconocer.':
+            'Every page already has text: there is nothing to recognise.',
+        'No se pudo descargar el idioma: {e}':
+            "Couldn't download the language: {e}",
+        'Tabla {n}':
+            'Table {n}',
+        'No entiendo «{part}» en las páginas. Usa por ejemplo: 1-3, 5, 8-':
+            "I don't understand “{part}” in the pages. Use for example: 1-3, 5, 8-",
+        'Este PDF tiene contraseña: desbloquéalo antes de repararlo.':
+            'This PDF is password-protected: unlock it before repairing it.',
+        'No se pudo leer la imagen «{name}».':
+            "Couldn't read the image “{name}”.",
+        '{app} ha tardado demasiado y se ha cancelado la conversión (¿archivo muy grande o con una ventana pendiente de confirmar?).':
+            '{app} took too long and the conversion was cancelled (a very large file, or a window waiting for an answer?).',
+        'No sé convertir archivos «{ext}».':
+            "I can't convert “{ext}” files.",
+        'Las esquinas no forman un cuadrilátero válido: colócalas en las cuatro esquinas del papel.':
+            "The corners don't form a valid quadrilateral: place them on the four corners of the paper.",
+        '↩ Deshecho':
+            '↩ Undone',
+        '↪ Rehecho':
+            '↪ Redone',
+        'No se ha podido censurar: {e}. El documento sigue sin censurar.':
+            "It couldn't be redacted: {e}. The document is still unredacted.",
+        'Elige otro nombre: ese archivo es uno de los que estás organizando.':
+            'Choose another name: that file is one of those you are organising.',
+        'Página':
+            'Page',
+        'Automática':
+            'Automatic',
+        'Auto':
+            'Auto',
+        'Enderezando y reconociendo texto…':
+            'Straightening and recognising text…',
+        'Reconociendo texto…':
+            'Recognising text…',
+        'Vista previa':
+            'Preview',
+        'Abajo centro':
+            'Bottom centre',
+        'Abajo izquierda':
+            'Bottom left',
+        'Abajo derecha':
+            'Bottom right',
+        'Arriba centro':
+            'Top centre',
+        'Arriba izquierda':
+            'Top left',
+        'Arriba derecha':
+            'Top right',
+        'Gris oscuro':
+            'Dark grey',
+        'Imágenes (PNG)':
+            'Images (PNG)',
+        'Imágenes (JPG)':
+            'Images (JPG)',
+        'Texto (.txt)':
+            'Text (.txt)',
+        'HTML':
+            'HTML',
+        'Word (.docx)':
+            'Word (.docx)',
+        'Ajustar':
+            'Fit',
+        'No se pudo guardar el ajuste: el modo sin conexión sigue como estaba.':
+            "The setting couldn't be saved: offline mode is unchanged.",
     },
     "pt": {
         "Buscar una función… (p. ej. «firmar», «formulario», «numerar»)":
@@ -2566,6 +2784,244 @@ TR = {
         # Versión de la Microsoft Store
         'Se ha abierto la página oficial de LibreOffice en tu navegador. Cuando lo hayas instalado, vuelve aquí y pulsa «Ya lo instalé: comprobar».':
             'A página oficial do LibreOffice foi aberta no seu navegador. Depois de instalá-lo, volte aqui e clique em “Já instalei: verificar”.',
+        'Todos los archivos juntos (navegar como en un merge)':
+            'Todos os arquivos juntos (navegar como um só documento)',
+        'Se reiniciará la aplicación para aplicar el modo claro. ¿Continuar?':
+            'O aplicativo será reiniciado para aplicar o modo claro. Continuar?',
+        'Se reiniciará la aplicación para aplicar el modo oscuro. ¿Continuar?':
+            'O aplicativo será reiniciado para aplicar o modo escuro. Continuar?',
+        'Cambiar de modo':
+            'Mudar de modo',
+        'No sé abrir: {shown}. Aceptados: PDF, fotos (JPG, PNG, TIFF, BMP, WEBP, GIF), texto, Markdown, HTML y, con LibreOffice, Word/Excel/PowerPoint.':
+            'Não sei abrir: {shown}. Aceitos: PDF, fotos (JPG, PNG, TIFF, BMP, WEBP, GIF), texto, Markdown, HTML e, com o LibreOffice, Word/Excel/PowerPoint.',
+        'Convirtiendo {n} {word_file}{s} a PDF…':
+            'Convertendo {n} arquivo(s) para PDF…',
+        'Guardar como':
+            'Salvar como',
+        '✓ Guardado: {name}':
+            '✓ Salvo: {name}',
+        '¿Qué quieres ajustar?':
+            'O que você quer ajustar?',
+        'Ejecutando «{name}»…':
+            'Executando “{name}”…',
+        'No se pudo reiniciar la aplicación: ciérrala y ábrela tú.':
+            'Não foi possível reiniciar o aplicativo: feche-o e abra-o novamente.',
+        'No se pudo cargar: {name}':
+            'Não foi possível carregar: {name}',
+        'PDF inválido: {name}':
+            'PDF inválido: {name}',
+        '🔒 {name} tiene contraseña: desbloquéalo en Proteger antes de usarlo.':
+            '🔒 {name} tem senha: desbloqueie-o em Proteger antes de usá-lo.',
+        '✓ {name} ({pages} pág.)':
+            '✓ {name} ({pages} pág.)',
+        'Tienes cambios sin guardar en el editor. ¿Guardarlos antes de salir?':
+            'Você tem alterações não salvas no editor. Salvá-las antes de sair?',
+        'Recuperar trabajo anterior':
+            'Recuperar trabalho anterior',
+        'La aplicación se cerró sin guardar «{name}» (borrador del {when}).\n¿Quieres continuar con el trabajo anterior?':
+            'O aplicativo foi fechado sem salvar “{name}” (rascunho de {when}).\nQuer continuar com o trabalho anterior?',
+        '✓ {name} — guardado en Descargas. Puedes guardarlo como o seguir con otra herramienta.':
+            '✓ {name} — salvo em Downloads. Você pode salvá-lo como outro arquivo ou continuar com outra ferramenta.',
+        'Añade al menos un PDF':
+            'Adicione pelo menos um PDF',
+        '«{name}» tiene contraseña: desbloquéalo en Proteger.':
+            '“{name}” tem senha: desbloqueie-o em Proteger.',
+        'Solo un archivo suelto':
+            'Só um arquivo',
+        'Elegir archivo':
+            'Escolher arquivo',
+        '¿Qué PDF quieres ajustar?':
+            'Qual PDF você quer ajustar?',
+        '✓ Ajuste: {name}':
+            '✓ Ajustado: {name}',
+        'PyMuPDF (fitz) no está instalado':
+            'O PyMuPDF (fitz) não está instalado',
+        'Aún no has aplicado ninguna herramienta':
+            'Você ainda não aplicou nenhuma ferramenta',
+        'Ya está guardado':
+            'Já está salvo',
+        'Ya tienes el workflow «{name}» con exactamente estos pasos.':
+            'Você já tem o workflow “{name}” com exatamente estes passos.',
+        '✓ Workflow «{name}» guardado — lo tienes en Workflows':
+            '✓ Workflow “{name}” salvo — ele está em Workflows',
+        'No se pudo guardar el workflow':
+            'Não foi possível salvar o workflow',
+        'Ese workflow ya no existe: guárdalo como nuevo':
+            'Esse workflow não existe mais: salve-o como novo',
+        'Añadir pasos a «{name}»':
+            'Adicionar passos a “{name}”',
+        '✓ {n} paso(s) añadidos a «{name}»':
+            '✓ {n} passo(s) adicionado(s) a “{name}”',
+        'Archivos para «{name}»':
+            'Arquivos para “{name}”',
+        '✓ Workflow terminado: {n} archivo(s) en Descargas':
+            '✓ Workflow concluído: {n} arquivo(s) em Downloads',
+        'El workflow no generó ningún archivo':
+            'O workflow não gerou nenhum arquivo',
+        'Avisos del workflow':
+            'Avisos do workflow',
+        'Trabajo en marcha':
+            'Trabalho em andamento',
+        'Todavía se está procesando un archivo. Si sales ahora, ese resultado se pierde. ¿Salir de todos modos?':
+            'Um arquivo ainda está sendo processado. Se você sair agora, esse resultado será perdido. Sair mesmo assim?',
+        'No se pudo recuperar el borrador.':
+            'Não foi possível recuperar o rascunho.',
+        'Documento reabierto':
+            'Documento reaberto',
+        'No se pudieron unir: {e}':
+            'Não foi possível juntá-los: {e}',
+        ' con tus cambios sin guardar.':
+            ' com suas alterações não salvas.',
+        'Error inesperado: {e}':
+            'Erro inesperado: {e}',
+        'No se puede escribir en «{name}» (¿está abierto en otro programa?). Se ha dejado en Descargas.':
+            'Não é possível gravar em “{name}” (está aberto em outro programa?). Ele ficou em Downloads.',
+        'Paso {i} de {n}: {label}':
+            'Passo {i} de {n}: {label}',
+        'Para convertir Word, Excel o PowerPoint hace falta tener LibreOffice (gratuito, libreoffice.org) instalado; no lo he encontrado. Mientras tanto, abre el archivo en su programa y guárdalo como PDF (Archivo → Guardar como → PDF).':
+            'Para converter Word, Excel ou PowerPoint é preciso ter o LibreOffice (gratuito, libreoffice.org) instalado; não o encontrei. Enquanto isso, abra o arquivo no programa dele e salve-o como PDF (Arquivo → Salvar como → PDF).',
+        'No sé exportar a «{fmt}».':
+            'Não sei exportar para “{fmt}”.',
+        'No encuentro una carpeta con ruta sencilla (sin tildes) donde preparar el idioma del OCR.':
+            'Não encontro uma pasta com caminho simples (sem acentos) para preparar o idioma do OCR.',
+        'No sé abrir archivos «{ext}».':
+            'Não sei abrir arquivos “{ext}”.',
+        'Escribe una contraseña de apertura o quita algún permiso.':
+            'Digite uma senha de abertura ou remova alguma permissão.',
+        'La contraseña de propietario tiene que ser distinta de la de apertura: si no, los permisos no se aplican.':
+            'A senha de proprietário precisa ser diferente da de abertura: caso contrário, as permissões não se aplicam.',
+        'Escribe el texto de la marca de agua o elige una imagen.':
+            "Digite o texto da marca-d'água ou escolha uma imagem.",
+        'Esas páginas no existen en este documento.':
+            'Essas páginas não existem neste documento.',
+        'Modo no válido.':
+            'Modo inválido.',
+        'No hay imágenes.':
+            'Não há imagens.',
+        'No se ha podido determinar la última versión de LibreOffice.':
+            'Não foi possível determinar a versão mais recente do LibreOffice.',
+        'El instalador descargado no tiene una firma válida de The Document Foundation, así que se ha borrado sin abrirlo. Puedes descargar LibreOffice tú desde libreoffice.org.':
+            'O instalador baixado não tem uma assinatura válida da The Document Foundation, por isso foi excluído sem ser aberto. Você pode baixar o LibreOffice em libreoffice.org.',
+        'No se pudo convertir con {apps}: el archivo puede estar dañado, protegido con contraseña o ser de un formato que ese programa no abre.':
+            'Não foi possível converter com {apps}: o arquivo pode estar danificado, protegido por senha ou em um formato que esse programa não abre.',
+        'Este PDF tiene contraseña: desbloquéalo primero (en Proteger).':
+            'Este PDF tem senha: desbloqueie-o primeiro (em Proteger).',
+        'No se ha podido convertir este PDF a Word.':
+            'Não foi possível converter este PDF para Word.',
+        'No se ha podido escribir el texto reconocido en el PDF.':
+            'Não foi possível gravar no PDF o texto reconhecido.',
+        'Faltan los datos del idioma: {langs}':
+            'Faltam os dados do idioma: {langs}',
+        'Idioma no válido.':
+            'Idioma inválido.',
+        'El archivo descargado no parece un idioma válido.':
+            'O arquivo baixado não parece um idioma válido.',
+        'Esta página es una imagen y no hay ningún idioma de OCR instalado (Herramientas → OCR).':
+            'Esta página é uma imagem e não há nenhum idioma de OCR instalado (Ferramentas → OCR).',
+        'No hay tablas que guardar.':
+            'Não há tabelas para salvar.',
+        'Este PDF tiene contraseña de apertura. Desbloquéalo primero (o escribe la contraseña).':
+            'Este PDF tem senha de abertura. Desbloqueie-o primeiro (ou digite a senha).',
+        'El archivo ya estaba bien comprimido: no se ha podido reducir más.':
+            'O arquivo já estava bem comprimido: não foi possível reduzi-lo mais.',
+        'Contraseña incorrecta.':
+            'Senha incorreta.',
+        'Este PDF necesita su contraseña para abrirse.':
+            'Este PDF precisa da senha para ser aberto.',
+        'Este PDF no tiene ninguna protección.':
+            'Este PDF não tem nenhuma proteção.',
+        'No se pudo leer la imagen de la marca de agua.':
+            "Não foi possível ler a imagem da marca-d'água.",
+        'No hay anotaciones ni campos de formulario que aplanar.':
+            'Não há anotações nem campos de formulário para achatar.',
+        'No se ha podido reparar: el archivo está demasiado dañado o no es un PDF.':
+            'Não foi possível reparar: o arquivo está danificado demais ou não é um PDF.',
+        'Falta la librería «pyhanko» para comprobar firmas.':
+            'Falta a biblioteca “pyhanko” para verificar assinaturas.',
+        'No se han podido leer las firmas de este PDF: {e}':
+            'Não foi possível ler as assinaturas deste PDF: {e}',
+        'El archivo es demasiado largo: pasaría de {n} páginas.':
+            'O arquivo é longo demais: passaria de {n} páginas.',
+        'No se pudo convertir ese archivo de texto.':
+            'Não foi possível converter esse arquivo de texto.',
+        'No se pudo convertir ese archivo.':
+            'Não foi possível converter esse arquivo.',
+        'No se ha podido comprobar la última versión de LibreOffice: {e}':
+            'Não foi possível verificar a versão mais recente do LibreOffice: {e}',
+        'No se ha podido descargar el instalador de LibreOffice: {e}':
+            'Não foi possível baixar o instalador do LibreOffice: {e}',
+        'El archivo descargado no parece el instalador de LibreOffice.':
+            'O arquivo baixado não parece o instalador do LibreOffice.',
+        'No se ha podido comprobar la firma del instalador de LibreOffice, así que no se abrirá. Puedes descargarlo tú desde libreoffice.org.':
+            'Não foi possível verificar a assinatura do instalador do LibreOffice, por isso ele não será aberto. Você pode baixá-lo em libreoffice.org.',
+        'Este PDF no tiene texto reconocible (parece un escaneo): pásalo antes por OCR.':
+            'Este PDF não tem texto reconhecível (parece digitalizado): passe-o antes pelo OCR.',
+        'Todas las páginas ya tienen texto: no hay nada que reconocer.':
+            'Todas as páginas já têm texto: não há nada para reconhecer.',
+        'No se pudo descargar el idioma: {e}':
+            'Não foi possível baixar o idioma: {e}',
+        'Tabla {n}':
+            'Tabela {n}',
+        'No entiendo «{part}» en las páginas. Usa por ejemplo: 1-3, 5, 8-':
+            'Não entendo “{part}” nas páginas. Use por exemplo: 1-3, 5, 8-',
+        'Este PDF tiene contraseña: desbloquéalo antes de repararlo.':
+            'Este PDF tem senha: desbloqueie-o antes de repará-lo.',
+        'No se pudo leer la imagen «{name}».':
+            'Não foi possível ler a imagem “{name}”.',
+        '{app} ha tardado demasiado y se ha cancelado la conversión (¿archivo muy grande o con una ventana pendiente de confirmar?).':
+            '{app} demorou demais e a conversão foi cancelada (arquivo muito grande ou uma janela aguardando confirmação?).',
+        'No sé convertir archivos «{ext}».':
+            'Não sei converter arquivos “{ext}”.',
+        'Las esquinas no forman un cuadrilátero válido: colócalas en las cuatro esquinas del papel.':
+            'Os cantos não formam um quadrilátero válido: coloque-os nos quatro cantos do papel.',
+        '↩ Deshecho':
+            '↩ Desfeito',
+        '↪ Rehecho':
+            '↪ Refeito',
+        'No se ha podido censurar: {e}. El documento sigue sin censurar.':
+            'Não foi possível censurar: {e}. O documento continua sem censura.',
+        'Elige otro nombre: ese archivo es uno de los que estás organizando.':
+            'Escolha outro nome: esse arquivo é um dos que você está organizando.',
+        'Página':
+            'Página',
+        'Automática':
+            'Automática',
+        'Auto':
+            'Automático',
+        'Enderezando y reconociendo texto…':
+            'Endireitando e reconhecendo texto…',
+        'Reconociendo texto…':
+            'Reconhecendo texto…',
+        'Vista previa':
+            'Pré-visualização',
+        'Abajo centro':
+            'Embaixo, no centro',
+        'Abajo izquierda':
+            'Embaixo, à esquerda',
+        'Abajo derecha':
+            'Embaixo, à direita',
+        'Arriba centro':
+            'Em cima, no centro',
+        'Arriba izquierda':
+            'Em cima, à esquerda',
+        'Arriba derecha':
+            'Em cima, à direita',
+        'Gris oscuro':
+            'Cinza-escuro',
+        'Imágenes (PNG)':
+            'Imagens (PNG)',
+        'Imágenes (JPG)':
+            'Imagens (JPG)',
+        'Texto (.txt)':
+            'Texto (.txt)',
+        'HTML':
+            'HTML',
+        'Word (.docx)':
+            'Word (.docx)',
+        'Ajustar':
+            'Ajustar',
+        'No se pudo guardar el ajuste: el modo sin conexión sigue como estaba.':
+            'Não foi possível salvar a configuração: o modo offline continua como estava.',
     },
 }
 

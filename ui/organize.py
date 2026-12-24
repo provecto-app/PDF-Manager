@@ -19,6 +19,7 @@ from PySide6.QtWidgets import (
 )
 
 import backend as be
+import userdirs
 from theme import ACCENT
 from typing import TYPE_CHECKING
 if TYPE_CHECKING:
@@ -301,6 +302,11 @@ class OrganizePage(QWidget):
             if not dest:
                 return
         else:
-            dest = str(be.DOWNLOADS / out_name)
-        be.organize_pdf(pages, dest)
+            dest = str(userdirs.unique_path(be.DOWNLOADS / out_name))
+        if any(Path(dest).resolve() == Path(p["path"]).resolve() for p in pages):
+            self.win.snack(tr("Elige otro nombre: ese archivo es uno de los que estás organizando."), "error"); return
+        try:
+            be.organize_pdf(pages, dest)
+        except Exception as e:
+            self.win.snack(tr("No se pudo guardar: {e}", e=e), "error"); return
         self.win.after_save(dest)

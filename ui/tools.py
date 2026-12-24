@@ -130,15 +130,18 @@ class ToolPreview(QFrame):
         if not self._path or self._n == 0 or not self.isVisible():
             return
         import fitz as _fz
+        import shutil
+        import tempfile
+        folder = None
         try:
             doc = ptl._open(self._path, self._pw)
             try:
                 page_doc, k, tmp = doc, self._i, None
                 if self.hook is not None:
-                    import tempfile
                     one = _fz.open()
                     one.insert_pdf(doc, from_page=self._i, to_page=self._i)
-                    tmp = os.path.join(tempfile.mkdtemp(prefix="pdfm_prev_"), "p.pdf")
+                    folder = tempfile.mkdtemp(prefix="pdfm_prev_")
+                    tmp = os.path.join(folder, "p.pdf")
                     one.save(tmp)
                     one.close()
                     out = self.hook(tmp, self._i)
@@ -158,6 +161,9 @@ class ToolPreview(QFrame):
         except Exception:
             self._clear(tr("No se puede mostrar la página"))
             return
+        finally:
+            if folder:                            # es una copia de la página del usuario: no se deja en Temp
+                shutil.rmtree(folder, ignore_errors=True)
         self.view.setText("")
         self.view.setPixmap(QPixmap.fromImage(qi))
         self.lbl.setText(tr("Página {i} de {n}", i=self._i + 1, n=self._n))
@@ -499,6 +505,10 @@ class ToolsPage(QWidget):
         if pw != pw2:
             self._say(tr("Las dos contraseñas no coinciden."), "error")
             return
+        if pw and self.lock_owner.text() == pw:
+            self._say(tr("La contraseña de propietario tiene que ser distinta de la de apertura: si no, los permisos no "
+                         "se aplican."), "error")
+            return
         if pw and len(pw) < 4:
             self._say(tr("Usa una contraseña de al menos 4 caracteres."), "error")
             return
@@ -512,7 +522,6 @@ class ToolsPage(QWidget):
                                  self.perm_edit.isChecked(), self.perm_annot.isChecked())
 
         def each(f, out):
-            f["locked"] = bool(pw)
             self.win.replace_file(f, out)
             return True, None
 
@@ -741,7 +750,7 @@ class ToolsPage(QWidget):
         r1.addWidget(QLabel(tr("Posición")))
         self.pn_position = QComboBox()
         for p in ptl.PN_POSITIONS:
-            self.pn_position.addItem(p)
+            self.pn_position.addItem(tr(p), p)
         r1.addWidget(self.pn_position)
         r1.addWidget(QLabel(tr("Formato")))
         self.pn_format = QComboBox()
@@ -816,7 +825,7 @@ class ToolsPage(QWidget):
 
     def _pn_kwargs(self) -> dict:
         return dict(start=self.pn_start.value(), fmt=self.pn_format.currentText() or "{n}",
-                    position=self.pn_position.currentText(), size=self.pn_size.value(),
+                    position=self.pn_position.currentData(), size=self.pn_size.value(),
                     color=self._pn_color_rgb, margin=self.pn_margin.value(), pages=self.pn_pages.text())
 
     def _pn_hook(self, tmp_path: str, page_idx: int):
@@ -882,7 +891,7 @@ class ToolsPage(QWidget):
         r1.addWidget(QLabel(tr("Fondo")))
         self.inv_bg = QComboBox()
         for name in ptl.INVERT_BACKGROUNDS:
-            self.inv_bg.addItem(name)
+            self.inv_bg.addItem(tr(name), name)
         r1.addWidget(self.inv_bg)
         lay.addLayout(r1)
 
@@ -906,7 +915,7 @@ class ToolsPage(QWidget):
         lay.addStretch(1)
 
     def _inv_kwargs(self) -> dict:
-        return dict(mode=self.inv_mode.currentData(), background=self.inv_bg.currentText(),
+        return dict(mode=self.inv_mode.currentData(), background=self.inv_bg.currentData(),
                     keep_dark_pages=self.inv_keep_dark.isChecked(), pages=self.inv_pages.text())
 
     def _inv_hook(self, tmp_path: str, page_idx: int):
@@ -1034,7 +1043,7 @@ class ToolsPage(QWidget):
         r.addWidget(QLabel(tr("Imágenes en página:")))
         self.conv_size = QComboBox()
         for n in ("A4", "Carta", "Ajustar"):
-            self.conv_size.addItem(n)
+            self.conv_size.addItem(tr(n), n)
         r.addWidget(self.conv_size)
         lay.addLayout(r)
         b = _save_btn(tr("Convertir"), "play", "Primary", icon_color=ICON_DARK)
@@ -1059,7 +1068,7 @@ class ToolsPage(QWidget):
         if not paths:
             self._say(tr("Añade al menos un archivo."), "error")
             return
-        size = self.conv_size.currentText()
+        size = self.conv_size.currentData()
 
         def done(results):
             ok = [r for r in results if r[1]]
@@ -1158,7 +1167,7 @@ class ToolsPage(QWidget):
         r1.addWidget(QLabel(tr("Formato de salida")))
         self.exp_format = QComboBox()
         for f in ptl.PDF_EXPORT_FORMATS:
-            self.exp_format.addItem(f)
+            self.exp_format.addItem(tr(f), f)
         self.exp_format.currentTextChanged.connect(self._exp_format_changed)
         r1.addWidget(self.exp_format, 1)
         r1.addWidget(QLabel(tr("Calidad")))
@@ -1198,7 +1207,7 @@ class ToolsPage(QWidget):
     }
 
     def _exp_format_changed(self):
-        name = self.exp_format.currentText()
+        name = self.exp_format.currentData() or ""
         self.exp_dpi.setVisible(name.startswith("Imágenes"))
         self.exp_note.setText(tr(self._EXP_NOTES.get(name, "")) if self._EXP_NOTES.get(name) else "")
 
@@ -1208,7 +1217,7 @@ class ToolsPage(QWidget):
         scope = self._ask_scope()
         if not scope:
             return
-        fmt = self.exp_format.currentText()
+        fmt = self.exp_format.currentData()
         dpi = self.exp_dpi.currentData() or 150
         pages = self.exp_pages.text()
 
@@ -1291,7 +1300,7 @@ class ToolsPage(QWidget):
         L.append("  " + tr("Necesita contraseña para abrirse: {v}", v=tr("sí") if info['needs_password'] else tr("no")))
         L.append("  " + tr("Cifrado: {v}", v=tr("sí") if info['encrypted'] else tr("no")))
         if info["encrypted"]:
-            L.append("  " + tr("Permite: {v}", v=(", ".join(info["permissions"]) if info["permissions"] else tr("nada"))))
+            L.append("  " + tr("Permite: {v}", v=(", ".join(tr(p) for p in info["permissions"]) if info["permissions"] else tr("nada"))))
         L.append("")
         L.append(tr("Firma digital: {v}", v=tr("sí tiene (usa «Verificar firmas» para comprobarla)") if info["signed"]
                                       else tr("no tiene")))

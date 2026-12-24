@@ -651,8 +651,16 @@ class _PageLoader(QThread):
         self._path, self._pw = path, password
         self._stop = False
 
+    _ending: set = set()
+
     def stop(self):
+        """Avisa al hilo para que acabe. Se guarda hasta que termina de verdad: soltarlo antes cerraría el programa."""
         self._stop = True
+        if self.isRunning():
+            self._ending.add(self)
+            self.finished.connect(lambda: self._ending.discard(self))
+            if self.isFinished():
+                self._ending.discard(self)
 
     def run(self):
         import fitz as _fz

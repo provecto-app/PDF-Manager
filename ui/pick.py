@@ -37,7 +37,7 @@ class PickFilePage(QWidget):
 
     def show_for(self, title: str, minimum: int):
         have = len(self.win.uploaded_files)
-        self.title.setText(title)
+        self.title.setText(tr(title))
         if minimum <= 1:
             self.msg.setText(tr("Esta herramienta trabaja sobre un PDF. Súbelo aquí y se abrirá en cuanto esté cargado."))
         else:

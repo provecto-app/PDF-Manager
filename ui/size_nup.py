@@ -250,7 +250,8 @@ class NUpPage(QWidget):
         root.addWidget(self.file_lbl)
         self.file_combo = QComboBox()
         root.addWidget(self.file_combo)
-        self._merge_dir = tempfile.mkdtemp(prefix="pdfmgr_nup_")
+        # Se borra sola al salir: son copias de los PDF del usuario
+        self._merge_dir = tempfile.TemporaryDirectory(prefix="pdfmgr_nup_", ignore_cleanup_errors=True)
         self._merge_key: tuple | None = None
         self._merge_info: dict | None = None
 
@@ -372,7 +373,7 @@ class NUpPage(QWidget):
             return self._selected_file() or files[0]
         key = tuple(f["path"] for f in files)
         if self._merge_key != key:
-            out = str(Path(self._merge_dir) / f"{Path(files[0]['name']).stem}_Merged.pdf")
+            out = str(Path(self._merge_dir.name) / f"{Path(files[0]['name']).stem}_Merged.pdf")
             be.merge_pdfs([f["path"] for f in files], out)
             self._merge_key = key
             self._merge_info = {"name": Path(out).name, "path": out,

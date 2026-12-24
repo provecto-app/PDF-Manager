@@ -6,7 +6,6 @@ de una imagen), guardarla para reutilizarla y devolverla como PNG con fondo tran
 Las firmas guardadas viven en la carpeta de datos del programa (userdirs.data_dir()/signatures). Nada sale del ordenador.
 """
 import json
-import os
 import tempfile
 import time
 from pathlib import Path
@@ -411,9 +410,9 @@ class SignatureDialog(QDialog):
             it.setForeground(QColor(self.type_color))
             it.setSizeHint(QSize(100, 54))
         self.font_list.setStyleSheet(
-            f"QListWidget {{ background:#FFFFFF; border-radius:8px; }}"
-            f"QListWidget::item {{ padding:4px 10px; }}"
-            f"QListWidget::item:selected {{ background:#FBE6D0; }}")
+            "QListWidget { background:#FFFFFF; border-radius:8px; }"
+            "QListWidget::item { padding:4px 10px; }"
+            "QListWidget::item:selected { background:#FBE6D0; }")
 
     def _pick_image(self):
         path, _ = QFileDialog.getOpenFileName(self, "Elige la imagen de tu firma", str(Path.home() / "Pictures"),

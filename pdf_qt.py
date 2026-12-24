@@ -5,13 +5,14 @@ Ventana principal y arranque. Las pantallas viven en el paquete ui/; la lógica 
 """
 import copy
 import shutil
+import signal
 import time
 import os
 import sys
 import tempfile
 from pathlib import Path
 
-from PySide6.QtCore import Qt, QRectF, QUrl, QTimer, Signal
+from PySide6.QtCore import QEvent, QProcess, QRectF, Qt, QTimer, QUrl, Signal
 from PySide6.QtGui import QIcon, QPainter, QColor, QDesktopServices, QBrush, QLinearGradient, QRadialGradient
 from PySide6.QtWidgets import (
     QApplication,
@@ -30,6 +31,7 @@ import pdf_tools as ptl
 import workflows as wf
 import draft as dr
 import theme
+import userdirs
 from theme import QSS, BG_GRAD_TOP, BG_GRAD_BOTTOM, ORB1, ORB2, ORB3
 import i18n
 from i18n import tr
@@ -138,18 +140,35 @@ class MainWindow(QMainWindow):
         super().paintEvent(event)
 
     def restart_app(self):
-        """Relanza el programa (necesario tras cambiar de modo claro/oscuro, porque la paleta
-        se fija al arrancar)."""
-        QApplication.quit()
-        os.execv(sys.executable, [sys.executable] + sys.argv)
+        """Relanza el programa (necesario tras cambiar de tema o de idioma, porque se fijan al arrancar). Si hay un
+        documento con cambios sin guardar, se reabre tal como estaba."""
+        ep = self.edit_page
+        if ep.dirty and ep.doc is not None:
+            ep._restart_with_doc()
+            return
+        if not self.relaunch():
+            self.snack(tr("No se pudo reiniciar la aplicación: ciérrala y ábrela tú."), "error")
+
+    def relaunch(self) -> bool:
+        """Abre el programa de nuevo y cierra este. False si no se ha podido."""
+        if not self._confirm_exit():
+            return False
+        script = [] if getattr(sys, "frozen", False) else [os.path.abspath(sys.argv[0])]
+        if sys.platform != "win32":
+            # Mismo proceso: el AppImage se desmonta en cuanto termina el proceso que lo abrió
+            os.execv(sys.executable, [sys.executable] + script)
+        # En Windows os.execv parte las rutas con espacios («C:\\Program Files\\…»)
+        if not QProcess.startDetached(sys.executable, script, os.getcwd()):
+            return False
+        self._force_quit = True
+        self.close()
+        return True
 
     def toggle_theme(self):
         new_mode = theme.other_mode(theme.MODE)
-        label = "claro" if new_mode == "light" else "oscuro"
-        resp = QMessageBox.question(
-            self, "Cambiar de modo",
-            f"Se reiniciará la aplicación para aplicar el modo {label}. ¿Continuar?",
-            QMessageBox.Yes | QMessageBox.No, QMessageBox.Yes)
+        text = (tr("Se reiniciará la aplicación para aplicar el modo claro. ¿Continuar?") if new_mode == "light"
+                else tr("Se reiniciará la aplicación para aplicar el modo oscuro. ¿Continuar?"))
+        resp = QMessageBox.question(self, tr("Cambiar de modo"), text, QMessageBox.Yes | QMessageBox.No, QMessageBox.Yes)
         if resp == QMessageBox.Yes:
             theme.save_mode(new_mode)
             self.restart_app()
@@ -237,18 +256,21 @@ class MainWindow(QMainWindow):
                 self.notice.emit(" · ".join(fails + ([unknown_msg] if unknown_msg else []))[:500], "error")
         run_bg(work)
 
+    @staticmethod
+    def file_entry(path: str) -> dict:
+        """Ficha de un archivo para la lista: nombre, páginas y si necesita contraseña para abrirse."""
+        pages = be.safe_page_count(path)
+        locked = pages == 0 and ptl.is_locked(path)
+        return {"name": Path(path).name, "path": path, "pages": 1 if locked else pages, "locked": locked}
+
     def add_file(self, path: str, name: str):
         if not path or not Path(path).exists():
             self.snack(tr("No se pudo cargar: {name}", name=name), "error"); return
-        pages = be.safe_page_count(path)
-        locked = False
+        entry = {**self.file_entry(path), "name": name}
+        pages, locked = entry["pages"], entry["locked"]
         if pages == 0:
-            locked = ptl.is_locked(path)
-            if locked:
-                pages = 1
-            else:
-                self.snack(tr("PDF inválido: {name}", name=name), "error"); return
-        self.uploaded_files.append({"name": name, "path": path, "pages": pages, "locked": locked})
+            self.snack(tr("PDF inválido: {name}", name=name), "error"); return
+        self.uploaded_files.append(entry)
         self.home_page.refresh_file_list()
         if self._pending:
             self.pick_page.show_for(self._pending[0], self._pending[2])
@@ -268,6 +290,9 @@ class MainWindow(QMainWindow):
 
     def closeEvent(self, e):
         ep = getattr(self, "edit_page", None)
+        if not getattr(self, "_force_quit", False) and not self._confirm_exit():
+            e.ignore()
+            return
         if not getattr(self, "_force_quit", False) and ep is not None and ep.dirty and ep.doc is not None:
             r = QMessageBox.question(self, tr("Cambios sin guardar"),
                                      tr("Tienes cambios sin guardar en el editor. ¿Guardarlos antes de salir?"),
@@ -277,10 +302,30 @@ class MainWindow(QMainWindow):
                 return
             if r == QMessageBox.Save:
                 ep._save_changes()
+                if ep.dirty:                 # no se ha podido guardar: ni se cierra ni se borra el borrador
+                    e.ignore()
+                    return
             dr.clear()
         elif not getattr(self, "_force_quit", False):
             dr.clear()
         super().closeEvent(e)
+
+    def _busy(self) -> bool:
+        """¿Hay alguna herramienta trabajando en segundo plano?"""
+        jobs = (getattr(p, "_job", None) for p in (self.tools_page, self.metadata_page, self.compare_page))
+        return any(j is not None and j.isRunning() for j in jobs)
+
+    def _confirm_exit(self) -> bool:
+        """Si hay trabajo a medias, pregunta antes de cerrar o reiniciar."""
+        if not self._busy():
+            return True
+        if QMessageBox.question(self, tr("Trabajo en marcha"),
+                                tr("Todavía se está procesando un archivo. Si sales ahora, ese resultado se pierde. "
+                                   "¿Salir de todos modos?"),
+                                QMessageBox.Yes | QMessageBox.No, QMessageBox.No) != QMessageBox.Yes:
+            return False
+        self.exit_now = True                 # al salir no se espera al hilo (ver main)
+        return True
 
     def check_draft(self):
         """Al arrancar: si quedó un borrador (cierre brusco o reinicio pedido), lo recupera."""
@@ -378,17 +423,21 @@ class MainWindow(QMainWindow):
         if dest.resolve() != src.resolve():
             try:
                 os.replace(src, dest)
-            except OSError:
-                shutil.copy2(src, dest)
-                os.remove(src)
+            except OSError:                  # otra unidad de disco, o el destino abierto en otro programa
+                try:
+                    shutil.copy2(src, dest)
+                except OSError:
+                    self.snack(tr("No se puede escribir en «{name}» (¿está abierto en otro programa?). Se ha dejado en "
+                                  "Descargas.", name=dest.name), "error")
+                    return path
+                src.unlink(missing_ok=True)
         return str(dest)
 
     def load_single_result(self, out_path: str):
         """Tras procesar: el resultado pasa a ser el único archivo cargado,
         listo para guardarlo o encadenar otra herramienta de la suite."""
         out_path = self.relocate_output(out_path)
-        pages = be.safe_page_count(out_path)
-        self.uploaded_files = [{"name": Path(out_path).name, "path": out_path, "pages": pages}]
+        self.uploaded_files = [self.file_entry(out_path)]
         self.home_page.refresh_file_list()
         self.go_home()
         if Path(out_path).parent.resolve() == Path(be.DOWNLOADS).resolve():
@@ -401,8 +450,7 @@ class MainWindow(QMainWindow):
         """Sustituye un archivo concreto (p.ej. tras Edit/Metadata) por su
         versión procesada, sin tocar el resto de archivos cargados."""
         new_path = self.relocate_output(new_path)
-        pages = be.safe_page_count(new_path)
-        new_f = {"name": Path(new_path).name, "path": new_path, "pages": pages}
+        new_f = self.file_entry(new_path)
         if old_f in self.uploaded_files:
             self.uploaded_files[self.uploaded_files.index(old_f)] = new_f
         else:
@@ -418,8 +466,12 @@ class MainWindow(QMainWindow):
             self, tr("Guardar como"), self.uploaded_files[0]["name"], "PDF (*.pdf)")
         if not dest:
             return
-        import shutil
-        shutil.copy2(src, dest)
+        try:
+            if Path(dest).resolve() != Path(src).resolve():
+                shutil.copy2(src, dest)
+        except OSError as e:
+            self.snack(tr("No se pudo guardar: {e}", e=e), "error")
+            return
         self.snack(tr("✓ Guardado: {name}", name=Path(dest).name))
 
     def after_save(self, out_path: str):
@@ -430,11 +482,21 @@ class MainWindow(QMainWindow):
     def do_merge_standalone(self):
         if not self.ensure_files("Unir", self.do_merge_standalone, 2):
             return
+        lf = self._locked_file()
+        if lf:
+            self.snack(tr("«{name}» tiene contraseña: desbloquéalo en Proteger.", name=lf['name']), "error"); return
         paths = [f["path"] for f in self.uploaded_files]
         first = Path(self.uploaded_files[0]["name"]).stem
-        out_name = f"{first}_Merged.pdf"
-        dest = str(be.DOWNLOADS / out_name)
-        be.merge_pdfs(paths, dest)
+        dest = str(userdirs.unique_path(be.DOWNLOADS / f"{first}_Merged.pdf"))
+        QApplication.setOverrideCursor(Qt.WaitCursor)
+        try:
+            be.merge_pdfs(paths, dest)
+        except Exception as e:
+            Path(dest).unlink(missing_ok=True)
+            self.snack(tr("No se pudieron unir: {e}", e=e), "error")
+            return
+        finally:
+            QApplication.restoreOverrideCursor()
         self.record_step("merge")
         self.after_save(dest)
 
@@ -660,8 +722,7 @@ class MainWindow(QMainWindow):
             self._wf_progress.close()
             self._wf_progress = None
         if outs:
-            self.uploaded_files = [
-                {"name": Path(o).name, "path": o, "pages": be.safe_page_count(o)} for o in outs]
+            self.uploaded_files = [self.file_entry(o) for o in outs]
             self.home_page.refresh_file_list()
             self.go_home()
             self.snack(tr("✓ Workflow terminado: {n} archivo(s) en Descargas", n=len(outs)))
@@ -683,6 +744,17 @@ class MainWindow(QMainWindow):
         self.stack.setCurrentWidget(self.nup_page)
 
 
+class _App(QApplication):
+    """En macOS, los PDF que se abren con el programa desde Finder no llegan como argumentos sino como un evento."""
+    file_opened = Signal(str)
+
+    def event(self, e):
+        if e.type() == QEvent.Type.FileOpen and e.file():
+            self.file_opened.emit(e.file())
+            return True
+        return super().event(e)
+
+
 def main():
     if sys.platform == "win32":
         # Sin esto, Windows agrupa la ventana bajo el icono de python.exe en
@@ -694,7 +766,7 @@ def main():
         except Exception:
             pass
 
-    app = QApplication(sys.argv)
+    app = _App(sys.argv)
     app.setStyleSheet(QSS)
     if i18n.LANG != "en":                         # menús y botones estándar de Qt (Cortar, Copiar, Pegar…) en el idioma elegido
         try:
@@ -711,11 +783,23 @@ def main():
         app.setWindowIcon(QIcon(icon_path))
     win = MainWindow()
     win.show()
-    QTimer.singleShot(500, win.check_draft)
+    app.file_opened.connect(lambda path: win.add_files_any([path]))
+    to_open = [str(Path(a).resolve()) for a in sys.argv[1:] if Path(a).is_file()]     # «Abrir con» → PDF Manager
+
+    def start_up():
+        win.check_draft()                              # primero el borrador, que vacía la lista de archivos
+        if to_open:
+            win.add_files_any(to_open)
+    QTimer.singleShot(500, start_up)
     from ui import tour
     QTimer.singleShot(900, lambda: tour.start(win))     # recorrido guiado: solo la primera vez
     QTimer.singleShot(3000, win.home_page.check_updates)   # ¿versión nueva? (solo GitHub, como mucho 1 vez al día)
-    sys.exit(app.exec())
+    code = app.exec()
+    if getattr(win, "exit_now", False):                # hay un hilo a medias: esperar lo colgaría y destruirlo falla
+        if sys.platform == "win32":
+            os.kill(os.getpid(), signal.SIGTERM)       # corta el proceso; os._exit falla con las ventanas de Qt vivas
+        os._exit(code)
+    sys.exit(code)
 
 
 if __name__ == "__main__":

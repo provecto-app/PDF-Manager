@@ -35,7 +35,8 @@ El mismo `PDF.spec` sirve para Linux y macOS, pero cada versión se crea en su p
 Actions ([`.github/workflows/build.yml`](.github/workflows/build.yml)), gratis en un repositorio público:
 
 - **A mano:** pestaña *Actions* → *Instaladores* → *Run workflow*. Los archivos quedan en *Artifacts*.
-- **Al publicar una versión:** `git tag v1.1.0 && git push origin v1.1.0` crea la *Release* con los archivos, incluido el instalador de Windows.
+- **Al publicar una versión:** `git tag v1.1.1 && git push origin v1.1.1` crea la *Release* con los archivos, incluido el instalador de Windows. Las notas salen de `packaging/notas/<versión>.md`. El número de versión se cambia en `appinfo.py` y en `installer.iss`.
+- **Microsoft Store:** el mismo trabajo deja en *Artifacts* → `microsoft-store` el `.msix` sin firmar que se sube a Partner Center.
 
 Enlaces que apuntan siempre a la última versión, bajo `https://github.com/provecto-app/PDF-Manager/releases/latest/download/`:
 `PDFManager-Windows.exe`, `PDFManager-macOS-AppleSilicon.dmg`, `PDFManager-macOS-Intel.dmg` y `PDFManager-Linux.AppImage`.

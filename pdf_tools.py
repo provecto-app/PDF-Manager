@@ -18,23 +18,20 @@ from pathlib import Path
 import fitz
 import numfix
 import userdirs
+from i18n import tr
 
 DOWNLOADS = userdirs.downloads_dir()
 
 
 class ToolError(Exception):
-    """Fallo esperable, con un mensaje listo para enseñar al usuario."""
+    """Fallo esperable, con un mensaje listo para enseñar al usuario (se traduce aquí: se escribe en español, con los
+    datos variables como {nombre})."""
+
+    def __init__(self, msg: str, **values):
+        super().__init__(tr(msg, **values))
 
 
-def _unique(path: Path) -> Path:
-    if not path.exists():
-        return path
-    n = 2
-    while True:
-        cand = path.with_name(f"{path.stem} ({n}){path.suffix}")
-        if not cand.exists():
-            return cand
-        n += 1
+_unique = userdirs.unique_path
 
 
 def out_path(src: str, suffix: str, ext: str = ".pdf") -> Path:
@@ -93,7 +90,7 @@ def compress(path: str, level: str = "medium", password: str = "") -> dict:
     if after >= before:
         dest.unlink(missing_ok=True)
         return {"ok": False, "before": before, "after": after,
-                "reason": "El archivo ya estaba bien comprimido: no se ha podido reducir más."}
+                "reason": tr("El archivo ya estaba bien comprimido: no se ha podido reducir más.")}
     return {"ok": True, "out": str(dest), "before": before, "after": after}
 
 
@@ -101,9 +98,13 @@ def compress(path: str, level: str = "medium", password: str = "") -> dict:
 def lock(path: str, user_pw: str, owner_pw: str = "", allow_print: bool = True, allow_copy: bool = False,
          allow_edit: bool = False, allow_annot: bool = False, password: str = "") -> str:
     """Cifra con AES-256. user_pw: para abrirlo (puede ir vacío si solo se quieren restricciones).
-    owner_pw: para quitar las restricciones (si va vacío se usa la de apertura)."""
+    owner_pw: para quitar las restricciones. Tiene que ser distinta de la de apertura: con la misma, quien abre el
+    PDF entra como propietario y las restricciones no se le aplican. Si va vacía se pone una al azar."""
     if not user_pw and not (not allow_print or not allow_copy or not allow_edit or not allow_annot):
         raise ToolError("Escribe una contraseña de apertura o quita algún permiso.")
+    if user_pw and owner_pw == user_pw:
+        raise ToolError("La contraseña de propietario tiene que ser distinta de la de apertura: si no, los permisos no "
+                        "se aplican.")
     perm = int(fitz.PDF_PERM_ACCESSIBILITY)
     if allow_print:
         perm |= int(fitz.PDF_PERM_PRINT) | int(fitz.PDF_PERM_PRINT_HQ)
@@ -117,7 +118,7 @@ def lock(path: str, user_pw: str, owner_pw: str = "", allow_print: bool = True, 
     try:
         dest = out_path(path, "_protegido")
         doc.save(str(dest), encryption=fitz.PDF_ENCRYPT_AES_256, user_pw=user_pw,
-                 owner_pw=owner_pw or user_pw or os.urandom(8).hex(), permissions=perm, garbage=3, deflate=True)
+                 owner_pw=owner_pw or os.urandom(16).hex(), permissions=perm, garbage=3, deflate=True)
     finally:
         doc.close()
     return str(dest)
@@ -189,7 +190,7 @@ def parse_pages(spec: str, n: int) -> list:
             if 1 <= int(part) <= n:
                 out.add(int(part) - 1)
         else:
-            raise ToolError(f"No entiendo «{part}» en las páginas. Usa por ejemplo: 1-3, 5, 8-")
+            raise ToolError("No entiendo «{part}» en las páginas. Usa por ejemplo: 1-3, 5, 8-", part=part)
     return sorted(out)
 
 
@@ -199,6 +200,27 @@ def _wm_font():
         if os.path.exists(p):
             return p
     return None
+
+
+def _page_font(page, fontfile: str | None, name: str) -> tuple:
+    """(nombre de fuente para insert_text, fitz.Font). Sin `fontfile` (Linux, macOS) incrusta la Helvetica que trae
+    PyMuPDF: usar «helv» a secas chocaría con la de ese nombre que ya pueda tener la página y saldría mal codificada."""
+    if fontfile:
+        font = fitz.Font(fontfile=fontfile)
+        page.insert_font(fontname=name, fontfile=fontfile)
+    else:
+        font = fitz.Font("helv")
+        page.insert_font(fontname=name, fontbuffer=font.buffer)
+    return name, font
+
+
+def _covered_by_image(page) -> bool:
+    """¿Tapa la página entera algo opaco (un escaneo, un fondo de color)? Entonces lo que se ponga detrás no se ve."""
+    r = fitz.Rect(page.rect * page.derotation_matrix).normalize()
+    need = 0.8 * r.get_area()
+    # get_bboxlog da las cajas con el giro de la página ya aplicado o sin él según el caso: basta comparar el área
+    return any(kind in ("fill-image", "fill-path", "fill-shade") and fitz.Rect(box).get_area() >= need
+               for kind, box in (e[:2] for e in page.get_bboxlog()))
 
 
 def _apply_watermark(doc, text: str = "", image: str = "", opacity: float = 0.25, angle: float = 45.0,
@@ -212,10 +234,11 @@ def _apply_watermark(doc, text: str = "", image: str = "", opacity: float = 0.25
         raise ToolError("Esas páginas no existen en este documento.")
     col = _resolve_wm_color(color)
     fontfile = _wm_font()
-    fname = f"wm{abs(hash(fontfile or 'helv')) % 10 ** 6}"
     for i in idx:
         page = doc[i]
-        r = page.rect
+        r = page.rect                                        # como se ve, con el giro de la página
+        rot, back = page.rotation, page.derotation_matrix    # se dibuja en la hoja sin girar: hay que deshacer el giro
+        over = _covered_by_image(page)
         if image:
             iw, ih = fitz.Pixmap(image).width, fitz.Pixmap(image).height
             w = r.width * 0.6
@@ -226,10 +249,11 @@ def _apply_watermark(doc, text: str = "", image: str = "", opacity: float = 0.25
                            for x in (r.width * 0.25, r.width * 0.75)]
                 w, h = r.width * 0.3, r.width * 0.3 * ih / max(iw, 1)
             for c in centers:
+                c = c * back
                 box = fitz.Rect(c.x - w / 2, c.y - h / 2, c.x + w / 2, c.y + h / 2)
-                _stamp_image_alpha(doc, page, box, image, opacity, angle)
+                _stamp_image_alpha(doc, page, box, image, opacity, angle - rot, rot, over)
             continue
-        font = fitz.Font(fontfile=fontfile) if fontfile else fitz.Font("helv")
+        fname, font = _page_font(page, fontfile, "pdfmwm")
         ca, sa = abs(math.cos(math.radians(angle))), abs(math.sin(math.radians(angle)))
         span_w = 0.34 if tile else 0.86                      # fracción de la página que puede ocupar
         lmax = min(r.width * span_w / max(ca, 0.12), r.height * (0.3 if tile else 0.86) / max(sa, 0.12))
@@ -240,16 +264,18 @@ def _apply_watermark(doc, text: str = "", image: str = "", opacity: float = 0.25
             centers = [fitz.Point(x, y) for y in (r.height * 0.18, r.height * 0.5, r.height * 0.82)
                        for x in (r.width * 0.27, r.width * 0.73)]
         for c in centers:
+            c = c * back
             origin = fitz.Point(c.x - tw_w / 2, c.y + fs * 0.3)
-            morph = (c, fitz.Matrix(-angle)) if angle else None
-            page.insert_text(origin, text, fontsize=fs, fontname=fname, fontfile=fontfile, color=col,
-                             fill_opacity=opacity, stroke_opacity=opacity, overlay=False, morph=morph)
+            morph = (c, fitz.Matrix(rot - angle)) if (rot - angle) % 360 else None
+            page.insert_text(origin, text, fontsize=fs, fontname=fname, color=col,
+                             fill_opacity=opacity, stroke_opacity=opacity, overlay=over, morph=morph)
 
 
 def watermark(path: str, text: str = "", image: str = "", opacity: float = 0.25, angle: float = 45.0,
               size: float = 0.0, color="Gris", pages: str = "", tile: bool = False, password: str = "") -> str:
     """Marca de agua de texto o imagen en las páginas elegidas, guardada como PDF nuevo. size=0: automático.
-    El texto se pinta con transparencia y queda detrás del contenido, para no tapar nada."""
+    Se pinta con transparencia y queda detrás del contenido, para no tapar nada; en las páginas que son una imagen
+    entera (escaneos) va por delante, porque detrás no se vería."""
     doc = _open(path, password)
     try:
         _apply_watermark(doc, text=text, image=image, opacity=opacity, angle=angle, size=size, color=color,
@@ -261,7 +287,7 @@ def watermark(path: str, text: str = "", image: str = "", opacity: float = 0.25,
     return str(dest)
 
 
-def _stamp_image_alpha(doc, page, box, image_path, opacity, angle):
+def _stamp_image_alpha(doc, page, box, image_path, opacity, angle, rot: int = 0, over: bool = False):
     """Imagen con opacidad y giro cualquiera (se prepara con Pillow y se inserta como PNG con transparencia)."""
     import io
     from PIL import Image
@@ -279,8 +305,10 @@ def _stamp_image_alpha(doc, page, box, image_path, opacity, angle):
     cx, cy = (box.x0 + box.x1) / 2, (box.y0 + box.y1) / 2
     ratio = im.height / im.width
     w = box.width
+    if rot % 180 == 90:                                        # página girada un cuarto de vuelta: ancho y alto se cambian
+        w = box.width / max(ratio, 0.01)
     rect = fitz.Rect(cx - w / 2, cy - w * ratio / 2, cx + w / 2, cy + w * ratio / 2)
-    page.insert_image(rect, stream=buf.getvalue(), overlay=False, keep_proportion=True)
+    page.insert_image(rect, stream=buf.getvalue(), overlay=over, keep_proportion=True)
 
 
 # ── Numerar páginas ────────────────────────────────────────────────────────
@@ -298,8 +326,6 @@ def _apply_page_numbers(doc, start: int = 1, fmt: str = "{n}", position: str = "
         raise ToolError("Esas páginas no existen en este documento.")
     col = _resolve_wm_color(color)
     fontfile = _wm_font()
-    font = fitz.Font(fontfile=fontfile) if fontfile else fitz.Font("helv")
-    fname = f"pn{abs(hash(fontfile or 'helv')) % 10 ** 6}"
     total = start + len(idx) - 1
     top = position.startswith("Arriba")
     left = position.endswith("izquierda")
@@ -307,12 +333,14 @@ def _apply_page_numbers(doc, start: int = 1, fmt: str = "{n}", position: str = "
     for n, i in enumerate(idx, start=start):
         page = doc[i]
         r = page.rect
+        fname, font = _page_font(page, fontfile, "pdfmpn")
         label = fmt.replace("{total}", str(total)).replace("{n}", str(n))
         tw = font.text_length(label, fontsize=size)
         y = margin + size * 0.8 if top else r.height - margin
         x = margin if left else (r.width - margin - tw if right else (r.width - tw) / 2)
-        page.insert_text(fitz.Point(x, y), label, fontsize=size, fontname=fname, fontfile=fontfile,
-                         color=col, overlay=True)
+        # x, y están en la página tal como se ve; en las giradas hay que pasarlos a la hoja sin girar
+        page.insert_text(fitz.Point(x, y) * page.derotation_matrix, label, fontsize=size, fontname=fname,
+                         color=col, overlay=True, rotate=page.rotation)
 
 
 def number_pages(path: str, start: int = 1, fmt: str = "{n}", position: str = "Abajo centro", size: float = 11.0,
@@ -415,9 +443,12 @@ def _apply_invert(doc, mode: str = "smart", background: str = "Negro", keep_dark
             continue
         page = doc[i]
         page.clean_contents()
-        data = _invert_content_colors(page.read_contents())
-        doc.update_stream(page.get_contents()[0], data)
-        page.draw_rect(page.rect, color=None, fill=bg, overlay=False)
+        contents = page.get_contents()
+        if contents:
+            # Lo que no indica color se pinta en negro (el valor por defecto de un PDF): se pone en blanco al empezar,
+            # o ese texto quedaría negro sobre negro
+            doc.update_stream(contents[0], b"1 g 1 G\n" + _invert_content_colors(page.read_contents()))
+        page.draw_rect(page.rect * page.derotation_matrix, color=None, fill=bg, overlay=False)
         if mode == "full":
             for im in page.get_images(full=True):
                 if im[0] in done_images:
@@ -686,7 +717,7 @@ def verify_signatures(path: str, password: str = "") -> dict:
     except ToolError:
         raise
     except Exception as e:
-        raise ToolError(f"No se ha podido leer las firmas de este PDF: {e}")
+        raise ToolError("No se han podido leer las firmas de este PDF: {e}", e=e)
 
 
 # ── Convertir a PDF ───────────────────────────────────────────────────────
@@ -758,7 +789,10 @@ def images_to_pdf(paths: list, page_size: str = "A4", margin: float = 24.0, dest
             img.close()
         except Exception:
             doc.close()
-            raise ToolError(f"No se pudo leer la imagen «{Path(orig).name}».")
+            raise ToolError("No se pudo leer la imagen «{name}».", name=Path(orig).name)
+        finally:
+            if p != orig:                                         # la copia girada solo hacía falta aquí
+                shutil.rmtree(Path(p).parent, ignore_errors=True)
     dest = _unique(DOWNLOADS / ((dest_name or (Path(paths[0]).stem if len(paths) == 1 else "imagenes")) + ".pdf"))
     doc.save(str(dest), garbage=3, deflate=True)
     doc.close()
@@ -766,7 +800,8 @@ def images_to_pdf(paths: list, page_size: str = "A4", margin: float = 24.0, dest
 
 
 _CSS = ("body{font-family:sans-serif;font-size:11pt;line-height:1.35;} h1{font-size:20pt;} h2{font-size:16pt;} "
-        "h3{font-size:13pt;} pre,code{font-family:monospace;font-size:9.5pt;} table{border-collapse:collapse;} "
+        "h3{font-size:13pt;} pre,code{font-family:monospace;font-size:9.5pt;} "
+        "pre{white-space:pre-wrap;overflow-wrap:break-word;} table{border-collapse:collapse;} "
         "td,th{border:1px solid #999;padding:3px 6px;} blockquote{margin-left:14pt;color:#555;}")
 
 
@@ -828,6 +863,9 @@ def _read_text(path: str) -> str:
         return raw.decode("cp1252", "replace")
 
 
+MAX_TEXT_PAGES = 10000
+
+
 def _html_to_pdf(html_text: str, dest: Path, base_dir: str, page_size: str = "A4"):
     pw, ph = PAGE_SIZES.get(page_size, PAGE_SIZES["A4"])
     mediabox = fitz.Rect(0, 0, pw, ph)
@@ -836,7 +874,10 @@ def _html_to_pdf(html_text: str, dest: Path, base_dir: str, page_size: str = "A4
     writer = fitz.DocumentWriter(str(dest))
     more = 1
     guard = 0
-    while more and guard < 2000:
+    while more:
+        if guard >= MAX_TEXT_PAGES:            # nunca se entrega un PDF cortado como si estuviera completo
+            writer.close()
+            raise ToolError("El archivo es demasiado largo: pasaría de {n} páginas.", n=MAX_TEXT_PAGES)
         dev = writer.begin_page(mediabox)
         more, _ = story.place(where)
         story.draw(dev)
@@ -859,6 +900,9 @@ def text_to_pdf(path: str, page_size: str = "A4") -> str:
         dest = dest.with_suffix(".pdf")
     try:
         _html_to_pdf(body, dest, str(Path(path).parent) if ext in HTML_EXT else "", page_size)
+    except ToolError:
+        dest.unlink(missing_ok=True)
+        raise
     except Exception:
         dest.unlink(missing_ok=True)
         raise ToolError("No se pudo convertir ese archivo de texto.")
@@ -920,7 +964,7 @@ def libreoffice_installer_info() -> dict:
     try:
         index = net.get_text(_LO_STABLE_INDEX, "libreoffice_index", timeout=15)
     except net.NetError as e:
-        raise ToolError(f"No se ha podido comprobar la última versión de LibreOffice: {e}") from e
+        raise ToolError("No se ha podido comprobar la última versión de LibreOffice: {e}", e=e) from e
     versions = re.findall(r'href="(\d+\.\d+\.\d+)/"', index)
     if not versions:
         raise ToolError("No se ha podido determinar la última versión de LibreOffice.")
@@ -941,7 +985,7 @@ def download_libreoffice_installer(info: dict, progress=None) -> str:
         net.download_to(info["url"], "libreoffice_download", dest, max_bytes=1024 * 1024 * 1024, timeout=60,
                         progress=(lambda done, total: progress(done, total or info.get("size") or 0)) if progress else None)
     except net.NetError as e:
-        raise ToolError(f"No se ha podido descargar el instalador de LibreOffice: {e}") from e
+        raise ToolError("No se ha podido descargar el instalador de LibreOffice: {e}", e=e) from e
     try:
         if dest.stat().st_size < 50 * 1024 * 1024:
             raise ToolError("El archivo descargado no parece el instalador de LibreOffice.")
@@ -1058,8 +1102,8 @@ def office_to_pdf(path: str) -> str:
                 return str(dest)
         except subprocess.TimeoutExpired:
             _kill_office(kind)
-            raise ToolError(f"{names0[kind]} ha tardado demasiado y se ha cancelado la conversión (¿archivo muy "
-                            "grande o con una ventana pendiente de confirmar?).")
+            raise ToolError("{app} ha tardado demasiado y se ha cancelado la conversión (¿archivo muy grande o con una "
+                            "ventana pendiente de confirmar?).", app=names0[kind])
         except Exception:
             pass
     if eng.get("libreoffice"):
@@ -1078,8 +1122,8 @@ def office_to_pdf(path: str) -> str:
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
     if tried:
-        raise ToolError(f"No se pudo convertir con {' ni con '.join(tried)}: el archivo puede estar dañado, protegido "
-                        "con contraseña o ser de un formato que ese programa no abre.")
+        raise ToolError("No se pudo convertir con {apps}: el archivo puede estar dañado, protegido con contraseña o ser "
+                        "de un formato que ese programa no abre.", apps=" / ".join(tried))
     raise ToolError("Para convertir Word, Excel o PowerPoint hace falta tener LibreOffice (gratuito, libreoffice.org) "
                     "instalado; no lo he encontrado. Mientras tanto, abre el archivo en su programa y guárdalo como "
                     "PDF (Archivo → Guardar como → PDF).")
@@ -1107,7 +1151,7 @@ def convert_to_pdf(paths: list, page_size: str = "A4") -> list:
             elif ext in NATIVE_EXT:
                 out = native_to_pdf(p)
             else:
-                raise ToolError(f"No sé convertir archivos «{ext}».")
+                raise ToolError("No sé convertir archivos «{ext}».", ext=ext)
             results.append((p, out, ""))
         except ToolError as e:
             results.append((p, None, str(e)))
@@ -1361,7 +1405,7 @@ def convert_from_pdf(path: str, fmt: str, dpi: int = 150, pages: str = "", passw
         return {"files": [r["out"]], "n": r["n"]}
     if fmt == "Word (.docx)":
         return {"files": [pdf_to_word(path, password)], "n": 1}
-    raise ToolError(f"No sé exportar a «{fmt}».")
+    raise ToolError("No sé exportar a «{fmt}».", fmt=fmt)
 
 
 # ── OCR ───────────────────────────────────────────────────────────────────
@@ -1721,8 +1765,9 @@ def _page_rect_of(prep: dict, page_rect, w: tuple) -> tuple:
 
 def _write_invisible_text(page, words: list, fontfile):
     """Escribe las palabras (en el orden dado) como texto invisible, ajustado a su caja."""
-    fname = "ocrtxt"
-    font = fitz.Font(fontfile=fontfile) if fontfile else fitz.Font("helv")
+    fname, font = _page_font(page, fontfile, "ocrtxt")
+    rot, back = page.rotation, page.derotation_matrix
+    failed = 0
     for x0, y0, x1, y1, text in words:
         text = str(text)
         bh, bw = y1 - y0, x1 - x0
@@ -1735,10 +1780,13 @@ def _write_invisible_text(page, words: list, fontfile):
         sx = max(0.25, min(4.0, bw / tl))
         base = fitz.Point(x0, y1 - bh * 0.2)
         try:
-            page.insert_text(base, text, fontsize=fs, fontname=fname, fontfile=fontfile, render_mode=3,
-                             morph=(base, fitz.Matrix(sx, 1)))
+            base = base * back                                 # las cajas están como se ve la página, con su giro
+            page.insert_text(base, text, fontsize=fs, fontname=fname, render_mode=3,
+                             morph=(base, fitz.Matrix(sx, 1) * fitz.Matrix(rot)))
         except Exception:
-            continue
+            failed += 1                                        # una palabra rara no estropea la página…
+    if failed and failed >= len(words) / 2:                    # …pero si fallan casi todas, no se da por bueno
+        raise ToolError("No se ha podido escribir el texto reconocido en el PDF.")
 
 
 def native_dpi(page) -> float:
@@ -1862,7 +1910,8 @@ def ocr(path: str, languages: list, dpi: int = 200, only_scanned: bool = True, p
     avail = available_languages()
     missing = [l for l in languages if l not in avail]
     if not use_rapid and (not languages or missing):
-        raise ToolError("Faltan los datos del idioma: " + ", ".join(LANG_NAMES.get(l, l) for l in (missing or ["?"])))
+        raise ToolError("Faltan los datos del idioma: {langs}",
+                        langs=", ".join(tr(LANG_NAMES.get(l, l)) for l in (missing or ["?"])))
     folder = "" if use_rapid else _ascii_tessdata(languages, avail, precise)
     doc = _open(path, password)
     try:
@@ -2176,11 +2225,13 @@ def download_language(lang: str, timeout: int = 60, dest_dir: Path | None = None
         data = net.get_bytes((TESSDATA_BEST_URL if best else TESSDATA_FAST_URL).format(lang=lang), "github",
                              max_bytes=80 * 1024 * 1024, timeout=max(timeout, 180 if best else 0))
     except net.NetError as e:
-        raise ToolError(f"No se pudo descargar el idioma: {e}") from e
+        raise ToolError("No se pudo descargar el idioma: {e}", e=e) from e
     if len(data) < 50_000:
         raise ToolError("El archivo descargado no parece un idioma válido.")
     target = dest_dir / f"{lang}.traineddata"
-    target.write_bytes(data)
+    part = target.with_name(target.name + ".part")             # si se corta a medias, no queda un idioma roto
+    part.write_bytes(data)
+    part.replace(target)
     return target
 
 
@@ -2239,35 +2290,49 @@ def from_analysis_rect(entry: dict, rect: tuple) -> tuple:
 
 
 def tables_to_xlsx(tables: list, dest: str) -> str:
-    """Guarda cada tabla en una hoja de Excel. Los números con formato español (3.600,00 €) pasan a ser números."""
+    """Guarda cada tabla en una hoja de Excel. Los números con formato español (3.600,00 €) pasan a ser números y los
+    porcentajes, porcentajes; los códigos (08001, cuentas largas) se quedan como texto para no perder cifras."""
     from openpyxl import Workbook
+    from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
+    if not tables:
+        raise ToolError("No hay tablas que guardar.")
     wb = Workbook()
     wb.remove(wb.active)
     for n, rows in enumerate(tables, 1):
-        ws = wb.create_sheet(f"Tabla {n}")
-        for r in rows:
-            ws.append([_to_cell(c) for c in r])
+        ws = wb.create_sheet(tr("Tabla {n}", n=n))
+        for i, r in enumerate(rows, 1):
+            for j, text in enumerate(r, 1):
+                value = _to_cell(ILLEGAL_CHARACTERS_RE.sub("", str(text or "")))
+                if value == "":
+                    continue
+                cell = ws.cell(row=i, column=j)
+                cell.value = value
+                if isinstance(value, str):
+                    cell.data_type = "s"              # «=…» en un PDF es texto, nunca una fórmula que Excel ejecute
+                elif str(text).strip().endswith("%"):
+                    cell.number_format = "0.00%" if "," in str(text) else "0%"
         for col in ws.columns:
             width = max((len(str(c.value)) for c in col if c.value is not None), default=8)
             ws.column_dimensions[col[0].column_letter].width = min(max(width + 2, 8), 60)
-    if not tables:
-        raise ToolError("No hay tablas que guardar.")
     wb.save(dest)
     return dest
 
 
 def _to_cell(text: str):
+    """Número (int o float; los porcentajes, en tanto por uno) si lo es sin perder nada; si no, el mismo texto."""
     s = (text or "").strip()
     m = re.fullmatch(r"([-+]?)\s?([€$£]?)\s?(\d{1,3}(?:\.\d{3})+|\d+)(?:,(\d+))?\s?([€$£%]?)", s)
     if not m:
         return s
-    try:
-        num = float(m.group(3).replace(".", "") + ("." + m.group(4) if m.group(4) else ""))
-    except ValueError:
-        return s
+    whole, dec = m.group(3).replace(".", ""), m.group(4)
+    if (len(whole) > 1 and whole[0] == "0") or len(whole) > 15 or m.group(1) == "+":
+        return s                                      # código postal, cuenta, teléfono con prefijo: no son cantidades
+    num = float(whole + ("." + dec if dec else ""))
     if m.group(1) == "-":
         num = -num
-    return int(num) if num == int(num) and not m.group(4) else num
+    if m.group(5) == "%":
+        return round(num / 100, 10)
+    return int(num) if num == int(num) and not dec else num
 
 
 def accepted_extensions() -> set:
@@ -2286,4 +2351,4 @@ def convert_one(path: str, page_size: str = "Ajustar") -> str:
         return office_to_pdf(path)
     if ext in NATIVE_EXT:
         return native_to_pdf(path)
-    raise ToolError(f"No sé abrir archivos «{ext}».")
+    raise ToolError("No sé abrir archivos «{ext}».", ext=ext)

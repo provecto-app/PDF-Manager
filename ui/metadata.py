@@ -119,6 +119,8 @@ class MetadataPage(QWidget):
         return [f] if f else []
 
     def _run_batch(self, targets: list, call, start_msg: str, ok_label: str):
+        if self._job is not None and self._job.isRunning():       # un segundo clic destruiría el hilo en marcha
+            return
         job = _ToolJob(lambda cb: [(f, call(f)) for f in targets])
         self.win.snack(start_msg, "info")
 

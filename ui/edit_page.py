@@ -556,15 +556,24 @@ class EditPage(QWidget):
         redo_sc.activated.connect(self._do_redo)
 
     # ── Ciclo de vida de la pestaña / sesión de edición ─────────────────
-    def populate(self):
+    def populate(self, select: dict | None = None):
+        """Rellena la lista y abre `select` (o el primero). Si hay cambios sin guardar en un documento que sigue en la
+        lista, se vuelve a él tal como estaba: salir a la portada y volver a entrar no pierde el trabajo."""
+        files = self.win.uploaded_files
+        keep = self.dirty and self.doc is not None
+        if keep and self.current_file not in files:
+            files.append(self.current_file)
+            self.win.home_page.refresh_file_list()
+        target = self.current_file if keep else select if select in files else files[0] if files else None
         self.file_combo.blockSignals(True)
         self.file_combo.clear()
-        for f in self.win.uploaded_files:
+        for f in files:
             self.file_combo.addItem(f["name"])
+        if target is not None:
+            self.file_combo.setCurrentIndex(files.index(target))
         self.file_combo.blockSignals(False)
-        if self.win.uploaded_files:
-            self.file_combo.setCurrentIndex(0)
-            self._load_file(self.win.uploaded_files[0])
+        if target is not None and not keep:
+            self._load_file(target)
 
     def _selected_file(self) -> dict | None:
         idx = self.file_combo.currentIndex()
@@ -574,8 +583,14 @@ class EditPage(QWidget):
 
     def _on_file_changed(self, idx: int):
         if 0 <= idx < len(self.win.uploaded_files):
-            self._maybe_prompt_save()
-            self._load_file(self.win.uploaded_files[idx])
+            target = self.win.uploaded_files[idx]
+            if not self._maybe_prompt_save():            # cancelado o no se ha podido guardar: se sigue en el mismo
+                self.file_combo.blockSignals(True)
+                if self.current_file in self.win.uploaded_files:
+                    self.file_combo.setCurrentIndex(self.win.uploaded_files.index(self.current_file))
+                self.file_combo.blockSignals(False)
+                return
+            self._load_file(target)
 
     def _load_file(self, f: dict):
         if self.doc is not None:
@@ -1597,12 +1612,7 @@ class EditPage(QWidget):
         if not dr.save(self.doc, name, restart=True, dirty=self.dirty):
             self.win.snack(tr("No se pudo guardar el borrador para reiniciar."), "error")
             return
-        from PySide6.QtCore import QProcess
-        args = [os.path.abspath(sys.argv[0])] if not getattr(sys, "frozen", False) else []
-        if QProcess.startDetached(sys.executable, args, os.getcwd()):
-            self.win._force_quit = True
-            self.win.close()
-        else:
+        if not self.win.relaunch():
             self.win.snack(tr("No se pudo reiniciar la aplicación; ábrela tú y te preguntará si continúas."), "error")
 
     def _warn_font_missing(self, family: str):
@@ -1615,25 +1625,30 @@ class EditPage(QWidget):
             "instálala en Windows (doble clic en su archivo → Instalar) y reabre la aplicación.",
             family=family, fb=fb), "info")
 
-    def _maybe_prompt_save(self):
+    def _maybe_prompt_save(self) -> bool:
+        """Pregunta si guardar los cambios pendientes. True si se puede seguir (guardados o descartados)."""
         if self.dirty and self.doc is not None:
             resp = QMessageBox.question(
                 self, tr("Cambios sin guardar"),
                 tr("Tienes cambios sin guardar en este PDF. ¿Guardarlos antes de cambiar de archivo?"),
-                QMessageBox.Yes | QMessageBox.No)
+                QMessageBox.Yes | QMessageBox.No | QMessageBox.Cancel, QMessageBox.Yes)
+            if resp == QMessageBox.Cancel:
+                return False
             if resp == QMessageBox.Yes:
                 self._save_changes()
+                return not self.dirty
+        return True
 
     def _save_changes(self):
         if not self.doc or not self.current_file:
             self.win.snack(tr("Selecciona un archivo"), "error"); return
         out = be.save_edit_session(self.doc, self.current_file["path"])
         if out:
-            idx = self.file_combo.currentIndex()
             new_f = self.win.replace_file(self.current_file, out)
             self.current_file = new_f
             self.file_combo.blockSignals(True)
-            self.file_combo.setItemText(idx, new_f["name"])
+            # Por su sitio en la lista, no por lo que esté elegido: al cambiar de archivo ya está elegido el otro
+            self.file_combo.setItemText(self.win.uploaded_files.index(new_f), new_f["name"])
             self.file_combo.blockSignals(False)
             self.dirty = False
             dr.clear()
@@ -1647,21 +1662,33 @@ class EditPage(QWidget):
         texto = self.censor_field.text().strip()
         if not texto:
             self.win.snack(tr("Escribe el texto a censurar"), "error"); return
+        if self.editor_view._editor is not None:
+            self.editor_view._close_inline_editor(commit=True)
+        if self.dirty:                                            # se censura el archivo guardado: antes, los cambios
+            self._save_changes()
+            if self.dirty:
+                return
         f = self._selected_file()
         if not f:
             self.win.snack(tr("Selecciona un archivo"), "error"); return
         self.win.snack(tr("Censurando…"), "info")
 
         def _run():
-            out = be.censor_text_in_pdf(f["path"], texto)
+            error = ""
+            try:
+                out = be.censor_text_in_pdf(f["path"], texto)
+            except Exception as e:
+                out, error = None, str(e) or type(e).__name__
 
             def done():                                           # esto sí toca la pantalla: en su hilo
-                if out:
+                if error:
+                    self.win.snack(tr("No se ha podido censurar: {e}. El documento sigue sin censurar.", e=error), "error")
+                elif out:
                     self.win.record_step("censor", {"texto": texto})
-                    self.win.replace_file(f, out)
+                    new_f = self.win.replace_file(f, out)
                     self.win.snack(tr("✓ Censurado (sin vuelta atrás): {name} — "
                                     "listo para guardar o seguir con otra herramienta", name=Path(out).name), "success")
-                    self.populate()
+                    self.populate(new_f)
                     self._close_panel()
                 else:
                     self.win.snack(tr("No se encontró ese texto en el PDF"), "error")

@@ -225,6 +225,12 @@ class SplitPage(QWidget):
             self.pick_grid.addItem(item)
 
     def _ask_destination_and_save(self, outputs: list[tuple[str, bytes]], default_name: str):
+        try:
+            self._save_outputs(outputs, default_name)
+        except OSError as e:                       # carpeta sin permiso, archivo abierto en otro programa, disco lleno…
+            self.win.snack(tr("No se pudo guardar: {e}", e=e), "error")
+
+    def _save_outputs(self, outputs: list[tuple[str, bytes]], default_name: str):
         if not outputs:
             self.win.snack(tr("No hay páginas que guardar"), "error"); return
         if len(outputs) == 1:

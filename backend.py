@@ -65,10 +65,34 @@ def label_for(fi: int, pi: int) -> str:
 
 
 def safe_page_count(path: str) -> int:
+    """Número de páginas; 0 si no se puede abrir (dañado sin remedio o con contraseña de apertura)."""
     try:
         return len(PdfReader(path).pages)
     except Exception:
+        pass
+    try:                                    # PyMuPDF abre PDF dañados que pypdf rechaza (así se pueden reparar)
+        with fitz.open(path) as doc:
+            return 0 if doc.needs_pass else len(doc)
+    except Exception:
         return 0
+
+
+def _reader(path: str) -> PdfReader:
+    """Lector de pypdf; si el archivo está dañado y pypdf no puede con él, lo recompone antes PyMuPDF."""
+    try:
+        reader = PdfReader(path)
+        len(reader.pages)
+        return reader
+    except Exception:
+        with fitz.open(path) as doc:
+            if doc.needs_pass or not len(doc):
+                raise
+            return PdfReader(io.BytesIO(doc.tobytes(garbage=3)))
+
+
+def _out_path(src: str, suffix: str) -> Path:
+    """Dónde se guarda un resultado: en Descargas y sin pisar ningún archivo que ya exista."""
+    return userdirs.unique_path(DOWNLOADS / f"{Path(src).stem}{suffix}.pdf")
 
 
 _thumb_cache: dict = {}
@@ -123,10 +147,10 @@ def download_pdf_from_url(url: str) -> str:
 
 # ── MERGE / ORGANIZE ─────────────────────────────────────────────────────
 def merge_pdfs(paths_in_order: list[str], out_path: str) -> None:
+    """Une los PDF en ese orden, conservando los marcadores y los campos de formulario de cada uno."""
     writer = PdfWriter()
     for p in paths_in_order:
-        for page in PdfReader(p).pages:
-            writer.add_page(page)
+        writer.append(_reader(p))
     with open(out_path, "wb") as f:
         writer.write(f)
 
@@ -138,45 +162,144 @@ def organize_pdf(pages: list[dict], out_path: str) -> None:
     for pg in pages:
         path = pg["path"]
         if path not in readers:
-            readers[path] = PdfReader(path)
+            readers[path] = _reader(path)
         page_obj = readers[path].pages[pg["page_idx"]]
+        new_page = writer.add_page(page_obj)
         if pg.get("rotation"):
-            page_obj.rotate(pg["rotation"])
-        writer.add_page(page_obj)
+            new_page.rotate(pg["rotation"])      # en la copia: girar la original afectaría a sus otras apariciones
     with open(out_path, "wb") as f:
         writer.write(f)
 
 
 # ── CENSURA / BUSCAR Y REEMPLAZAR ────────────────────────────────────────
+def _line_dirs(page) -> list:
+    """[(caja, dirección)] de las líneas de texto de la página."""
+    flags = fitz.TEXTFLAGS_DICT & ~fitz.TEXT_PRESERVE_IMAGES
+    return [(fitz.Rect(ln["bbox"]), ln["dir"]) for b in page.get_text("dict", flags=flags)["blocks"]
+            for ln in b.get("lines", [])]
+
+
+def _core_rect(r, dirs: list) -> "fitz.Rect":
+    """Franja central de una caja de texto. Las cajas de dos líneas juntas se solapan por arriba y por abajo, y al
+    redactar se borra todo carácter que toque la caja: con la franja central solo caen los de esa línea. Se estrecha
+    a lo alto o a lo ancho según vaya el texto (horizontal o vertical); si va inclinado se deja entera."""
+    r = fitz.Rect(r)
+    centre = (r.tl + r.br) / 2
+    way = {(abs(round(d[0], 2)), abs(round(d[1], 2))) for box, d in dirs if box.contains(centre)}
+    if way == {(1.0, 0.0)}:
+        m = r.height * 0.32
+        return fitz.Rect(r.x0 + 0.2, r.y0 + m, r.x1 - 0.2, r.y1 - m)
+    if way == {(0.0, 1.0)}:
+        m = r.width * 0.32
+        return fitz.Rect(r.x0 + m, r.y0 + 0.2, r.x1 - m, r.y1 - 0.2)
+    return r
+
+
+def _redact_text_rects(page, rects) -> None:
+    """Censura cajas de texto: borra los caracteres de debajo, borra los píxeles de cualquier imagen que haya detrás
+    (en un escaneo, la palabra está en la imagen: taparla con una barra no basta) y pinta la barra negra."""
+    rects = [fitz.Rect(r) for r in rects]
+    if not rects:
+        return
+    dirs = _line_dirs(page)
+    for r in rects:
+        page.add_redact_annot(_core_rect(r, dirs), fill=False)
+    page.apply_redactions(images=fitz.PDF_REDACT_IMAGE_NONE, graphics=fitz.PDF_REDACT_LINE_ART_NONE)
+    scanned = bool(page.get_image_info())
+    for r in rects:
+        # con imagen detrás, con holgura; si no, justa para no tapar las líneas vecinas
+        m = -1.5 if scanned else min(r.width, r.height) * 0.06
+        page.add_redact_annot(r + (m, m, -m, -m), fill=(0, 0, 0))
+    page.apply_redactions(images=fitz.PDF_REDACT_IMAGE_PIXELS, text=fitz.PDF_REDACT_TEXT_NONE)
+
+
+def _censor_fields_and_notes(page, pattern, mask) -> bool:
+    """El texto censurado también puede estar en campos de formulario y en notas."""
+    found = False
+    for w in list(page.widgets() or []):
+        if w.field_type_string == "Signature":
+            continue
+        value = w.field_value if isinstance(w.field_value, str) else ""
+        options = " ".join(str(c) for c in (w.choice_values or []))
+        if w.field_type == fitz.PDF_WIDGET_TYPE_TEXT:
+            if pattern.search(value):
+                w.field_value = pattern.sub(mask, value)
+                w.update()
+                found = True
+        elif pattern.search(options) or (options and pattern.search(value)):
+            rect = fitz.Rect(w.rect)                # lista de opciones: no se puede enmascarar una sola, se quita
+            page.delete_widget(w)
+            page.draw_rect(rect, color=None, fill=(0, 0, 0))
+            found = True
+    for a in list(page.annots() or []):
+        info = a.info
+        hit = {k: pattern.sub(mask, info[k]) for k in ("content", "title", "subject") if pattern.search(info.get(k) or "")}
+        if hit:
+            a.set_info(**hit)
+            if a.type[0] == fitz.PDF_ANNOT_FREE_TEXT:
+                a.update()                          # el texto se ve en la página: hay que redibujarlo
+            found = True
+    return found
+
+
+def _censor_doc_info(doc, pattern, mask) -> bool:
+    """Marcadores y metadatos (título, autor…) que contengan el texto censurado."""
+    found = False
+    toc = doc.get_toc(simple=False)
+    if any(pattern.search(t[1]) for t in toc):
+        for t in toc:
+            t[1] = pattern.sub(mask, t[1])
+        doc.set_toc(toc)
+        found = True
+    meta = dict(doc.metadata or {})
+    hit = {k: pattern.sub(mask, v) for k, v in meta.items() if isinstance(v, str) and pattern.search(v)}
+    if hit:
+        doc.set_metadata({**meta, **hit})
+        found = True
+    if pattern.search(doc.get_xml_metadata() or ""):
+        doc.del_xml_metadata()
+        found = True
+    return found
+
+
 def censor_text_in_pdf(path: str, texto: str) -> str | None:
     """
-    Busca 'texto' en todas las páginas y lo cubre con una caja negra sólida
-    del tamaño exacto de la zona de texto (censura permanente, elimina el
-    texto subyacente). Devuelve la ruta del PDF censurado o None.
+    Busca 'texto' en todo el PDF y lo elimina de forma permanente: en la página (con una barra negra, también sobre
+    la imagen si es un escaneo), en campos de formulario, notas, marcadores y metadatos. Devuelve la ruta del PDF
+    censurado o None si el texto no aparece. Si algo falla lanza la excepción: en una censura, «ha fallado» no se
+    puede confundir con «no estaba».
     """
-    if not HAS_FITZ or not texto.strip():
+    texto = texto.strip()
+    if not HAS_FITZ or not texto:
         return None
+    pattern = re.compile(re.escape(texto), re.IGNORECASE)
+
+    def mask(m):
+        return "*" * len(m.group())
+    doc = fitz.open(path)
     try:
-        doc = fitz.open(path)
+        if doc.needs_pass:
+            raise ValueError("El PDF tiene contraseña")
         encontrado = False
         for page in doc:
-            rects = page.search_for(texto)
-            for r in rects:
-                pad = fitz.Rect(r.x0 - 1.5, r.y0 - 1.5, r.x1 + 1.5, r.y1 + 1.5)
-                page.add_redact_annot(pad, fill=(0, 0, 0))
+            encontrado = _censor_fields_and_notes(page, pattern, mask) or encontrado     # antes: también se «encuentran»
+            for _ in range(3):                      # se repite hasta que ya no queda ninguna aparición
+                rects = page.search_for(texto)
+                if not rects:
+                    break
                 encontrado = True
-            if rects:
-                page.apply_redactions(images=fitz.PDF_REDACT_IMAGE_NONE)
+                _redact_text_rects(page, rects)
+            else:
+                if page.search_for(texto):
+                    raise RuntimeError(f"No se ha podido eliminar el texto de la página {page.number + 1}")
+        encontrado = _censor_doc_info(doc, pattern, mask) or encontrado
         if not encontrado:
-            doc.close()
             return None
-        stem = Path(path).stem
-        out_path = DOWNLOADS / f"{stem}_censurado.pdf"
+        out_path = _out_path(path, "_censurado")
         doc.save(str(out_path), deflate=True, garbage=4)
-        doc.close()
         return str(out_path)
-    except Exception:
-        return None
+    finally:
+        doc.close()
 
 
 _SYMBOL_FONT_FILE = Path(r"C:\Windows\Fonts\seguisym.ttf")
@@ -228,39 +351,19 @@ def _insert_text_with_fallback(page, pos, text: str, size: float, fontfile: str 
 
 
 def find_replace_in_pdf(path: str, buscar: str, reemplazar: str) -> str | None:
-    """Busca 'buscar' y lo sustituye por 'reemplazar' en la misma posición."""
+    """Busca 'buscar' y lo sustituye por 'reemplazar' con el mismo motor que el editor (conserva fuente, tamaño y
+    color). Devuelve la ruta del PDF nuevo o None si no aparece; si algo falla, lanza la excepción."""
     if not HAS_FITZ or not buscar.strip():
         return None
+    doc = fitz.open(path)
     try:
-        doc = fitz.open(path)
-        encontrado = False
-        for page in doc:
-            rects = page.search_for(buscar)
-            if not rects:
-                continue
-            encontrado = True
-            info = [(r, r.y1 - r.y0) for r in rects]
-            for r in rects:
-                page.add_redact_annot(r, fill=False)
-            page.apply_redactions(images=fitz.PDF_REDACT_IMAGE_NONE)
-            if reemplazar:
-                for r, alto in info:
-                    size = max(6.0, min(alto * 0.8, 14.0))
-                    pos = fitz.Point(r.x0, r.y1 - 1)
-                    try:
-                        _insert_text_with_fallback(page, pos, reemplazar, size)
-                    except Exception:
-                        pass
-        if not encontrado:
-            doc.close()
+        if doc.needs_pass:
+            raise ValueError("El PDF tiene contraseña")
+        if not replace_text_in_doc(doc, buscar, reemplazar)["count"]:
             return None
-        stem = Path(path).stem
-        out_path = DOWNLOADS / f"{stem}_reemplazado.pdf"
-        doc.save(str(out_path), deflate=True, garbage=4)
+        return save_edit_session(doc, path, "_reemplazado")
+    finally:
         doc.close()
-        return str(out_path)
-    except Exception:
-        return None
 
 
 # ── EDITOR VISUAL (clic sobre el texto para editarlo) ───────────────────
@@ -347,11 +450,12 @@ def recolor_text_in_boxes(doc, page_idx: int, boxes: list, rgb) -> int:
             clean.append((span, chars))
     if not clean:
         return 0
-    for span, chars in clean:
+    dirs = _line_dirs(pg)
+    for _span, chars in clean:
         r = fitz.Rect(chars[0]["bbox"])
         for ch in chars[1:]:
             r |= fitz.Rect(ch["bbox"])
-        pg.add_redact_annot(r, fill=False)
+        pg.add_redact_annot(_core_rect(r, dirs), fill=False)
     pg.apply_redactions(images=fitz.PDF_REDACT_IMAGE_NONE, graphics=fitz.PDF_REDACT_LINE_ART_NONE,
                         text=fitz.PDF_REDACT_TEXT_REMOVE)
     color = tuple(float(c) for c in rgb)
@@ -1815,10 +1919,7 @@ def censor_rect_in_doc(doc, page_idx: int, bbox: tuple) -> bool:
     if not HAS_FITZ:
         return False
     try:
-        pg = doc[page_idx]
-        r = fitz.Rect(*bbox)
-        pg.add_redact_annot(r, fill=(0, 0, 0))
-        pg.apply_redactions(images=fitz.PDF_REDACT_IMAGE_PIXELS)
+        _redact_text_rects(doc[page_idx], [bbox])
         return True
     except Exception:
         return False
@@ -1827,20 +1928,27 @@ def censor_rect_in_doc(doc, page_idx: int, bbox: tuple) -> bool:
 def censor_area_in_doc(doc, page_idx: int, bbox: tuple) -> bool:
     """Censura un área arrastrada con el ratón de forma inteligente: si hay
     texto dentro de esa zona, tapa solo las palabras exactas que caen en
-    ella (nada de manchas negras gigantes); si no hay texto (una foto, una
-    firma…), tapa el rectángulo completo tal como se arrastró."""
+    ella (nada de manchas negras gigantes). Si no hay texto, o hay una imagen
+    debajo (una foto, una firma, un escaneo con OCR…), censura además el
+    rectángulo completo tal como se arrastró: el texto reconocido puede no
+    incluir todo lo que se ve."""
     if not HAS_FITZ:
         return False
     try:
         pg = doc[page_idx]
-        r = fitz.Rect(*bbox)
-        words = pg.get_text("words")
-        hits = [fitz.Rect(w[:4]) for w in words if fitz.Rect(w[:4]).intersects(r)]
-        if hits:
-            for wr in hits:
-                pg.add_redact_annot(wr, fill=(0, 0, 0))
-            pg.apply_redactions(images=fitz.PDF_REDACT_IMAGE_NONE)
-        else:
+        # `bbox` viene de lo que se ve en pantalla; en una página girada hay que pasarlo a la hoja sin girar
+        r = (fitz.Rect(*bbox) * pg.derotation_matrix).normalize()
+        hits = []
+        for w in pg.get_text("words"):
+            wr = fitz.Rect(w[:4])
+            # rozar la línea de al lado no cuenta: tiene que entrar una parte apreciable de su altura
+            over = min(wr.y1, r.y1) - max(wr.y0, r.y0)
+            if wr.intersects(r) and over >= 0.35 * min(wr.height, r.height):
+                hits.append(wr)
+        images = pg.get_image_info()
+        on_image = bool(images) and (bool(pg.rotation) or any(fitz.Rect(i["bbox"]).intersects(r) for i in images))
+        _redact_text_rects(pg, hits)
+        if on_image or not hits:
             pg.add_redact_annot(r, fill=(0, 0, 0))
             pg.apply_redactions(images=fitz.PDF_REDACT_IMAGE_PIXELS)
         return True
@@ -1882,12 +1990,11 @@ def doc_from_bytes(data: bytes):
         return None
 
 
-def save_edit_session(doc, original_path: str) -> str | None:
+def save_edit_session(doc, original_path: str, suffix: str = "_editado") -> str | None:
     """Guarda los cambios acumulados de la sesión en un PDF nuevo en
     Descargas. No cierra el documento (la sesión puede seguir editando)."""
     try:
-        stem = Path(original_path).stem
-        out_path = DOWNLOADS / f"{stem}_editado.pdf"
+        out_path = _out_path(original_path, suffix)
         try:
             # Cada edición incrusta la fuente que usa: se reducen a los caracteres usados, en una
             # copia (la sesión puede seguir editando). Un PDF editado pasa de MB a unos KB.
@@ -1941,8 +2048,10 @@ def write_metadata(path: str, meta: dict) -> str | None:
         actual = dict(doc.metadata or {})
         actual.update(meta)
         doc.set_metadata(actual)
-        stem = Path(path).stem
-        out_path = DOWNLOADS / f"{stem}_metadatos.pdf"
+        # Muchos PDF llevan los mismos datos por duplicado en XMP, y hay lectores que prefieren esos: si se dejan,
+        # seguiría viéndose el autor o el título antiguo.
+        doc.del_xml_metadata()
+        out_path = _out_path(path, "_metadatos")
         doc.save(str(out_path), deflate=True, garbage=4)
         doc.close()
         return str(out_path)
@@ -1960,8 +2069,7 @@ def clear_metadata(path: str) -> str | None:
             doc.del_xml_metadata()
         except Exception:
             pass
-        stem = Path(path).stem
-        out_path = DOWNLOADS / f"{stem}_sin_metadatos.pdf"
+        out_path = _out_path(path, "_sin_metadatos")
         doc.save(str(out_path), deflate=True, garbage=4)
         doc.close()
         return str(out_path)
@@ -1972,6 +2080,23 @@ def clear_metadata(path: str) -> str | None:
 # ── DIVIDIR PDF ───────────────────────────────────────────────────────────
 
 
+def _safe_names(names: list[str]) -> list[str]:
+    """Nombres de archivo válidos en cualquier sistema y sin repetir («Factura», «Factura» → «Factura», «Factura (2)»):
+    si no, uno pisaría al otro y se perderían páginas."""
+    used, out = set(), []
+    for name in names:
+        stem = name[:-4] if name.lower().endswith(".pdf") else name
+        stem = re.sub(r'[\\/:*?"<>|\x00-\x1f]', "_", stem).strip(" .")[:150] or "Pagina"
+        if re.fullmatch(r"(?i)con|prn|aux|nul|com\d|lpt\d", stem):      # nombres reservados de Windows
+            stem += "_"
+        cand, n = stem, 2
+        while cand.casefold() in used:
+            cand, n = f"{stem} ({n})", n + 1
+        used.add(cand.casefold())
+        out.append(cand + ".pdf")
+    return out
+
+
 def extract_pages_as_files(path: str, pages_per_file: list[list[int]],
                             names: list[str]) -> list[tuple[str, bytes]]:
     """
@@ -1980,16 +2105,15 @@ def extract_pages_as_files(path: str, pages_per_file: list[list[int]],
     mismo largo que pages_per_file. Devuelve [(nombre.pdf, bytes), ...],
     sin escribir nada a disco todavía (lo decide quien llame: carpeta o zip).
     """
-    reader = PdfReader(path)
+    reader = _reader(path)
     outputs = []
-    for idxs, name in zip(pages_per_file, names):
+    for idxs, name in zip(pages_per_file, _safe_names(names)):
         writer = PdfWriter()
         for i in idxs:
             writer.add_page(reader.pages[i])
         buf = io.BytesIO()
         writer.write(buf)
-        safe_name = name if name.lower().endswith(".pdf") else f"{name}.pdf"
-        outputs.append((safe_name, buf.getvalue()))
+        outputs.append((name, buf.getvalue()))
     return outputs
 
 
@@ -1998,7 +2122,7 @@ def save_outputs_to_folder(outputs: list[tuple[str, bytes]], folder: str) -> lis
     out_dir.mkdir(parents=True, exist_ok=True)
     paths = []
     for name, data in outputs:
-        p = out_dir / name
+        p = userdirs.unique_path(out_dir / name)
         with open(p, "wb") as f:
             f.write(data)
         paths.append(str(p))
@@ -2057,24 +2181,24 @@ def apply_adjustment_to_pdf(path: str, brillo: float, contraste: float,
         target = set(pages) if pages is not None else set(range(total))
         out_doc = fitz.open()
         for pn in range(total):
+            if pn not in target:                   # tal cual: con su texto, sus enlaces y su calidad
+                out_doc.insert_pdf(doc, from_page=pn, to_page=pn)
+                continue
             pg = doc[pn]
             pix = pg.get_pixmap(matrix=mat, alpha=False)
             img = Image.frombytes("RGB", [pix.width, pix.height], pix.samples)
-            if pn in target:
-                img = ImageEnhance.Brightness(img).enhance(1.0 + brillo)
-                img = ImageEnhance.Contrast(img).enhance(contraste)
-                if bw:
-                    img = img.convert("L").convert("RGB")
-                else:
-                    img = ImageEnhance.Color(img).enhance(saturacion)
+            img = ImageEnhance.Brightness(img).enhance(1.0 + brillo)
+            img = ImageEnhance.Contrast(img).enhance(contraste)
+            if bw:
+                img = img.convert("L").convert("RGB")
+            else:
+                img = ImageEnhance.Color(img).enhance(saturacion)
             buf = io.BytesIO()
             img.save(buf, format="JPEG", quality=85)
             buf.seek(0)
             new_page = out_doc.new_page(width=pg.rect.width, height=pg.rect.height)
             new_page.insert_image(new_page.rect, stream=buf.read())
-        stem = Path(path).stem
-        suffix = "_bw" if bw else "_ajuste"
-        out_path = DOWNLOADS / f"{stem}{suffix}.pdf"
+        out_path = _out_path(path, "_bw" if bw else "_ajuste")
         out_doc.save(str(out_path), deflate=True, garbage=4)
         out_doc.close()
         doc.close()
@@ -2117,12 +2241,17 @@ def _resize_page_into(out_doc, doc, page_idx: int, tw: float, th: float, fit_mod
 
 def _apply_margins_to_page(pg, top_mm: float, bottom_mm: float,
                            left_mm: float, right_mm: float) -> bool:
-    mb = pg.mediabox
+    # Los márgenes se piden tal como se ve la página. Si está girada, el borde de arriba que se ve es otro en el papel.
+    for _ in range((pg.rotation % 360) // 90):
+        top_mm, right_mm, bottom_mm, left_mm = right_mm, bottom_mm, left_mm, top_mm
+    # Se parte de lo visible (CropBox), no de la hoja entera: si no, reaparecería lo que se había recortado.
+    mb, cb = pg.mediabox, pg.cropbox
+    y0, y1 = mb.y0 + mb.y1 - cb.y1, mb.y0 + mb.y1 - cb.y0          # PyMuPDF da el CropBox con la Y hacia abajo
     new_rect = fitz.Rect(
-        mb.x0 - left_mm * MM_TO_PT,
-        mb.y0 - bottom_mm * MM_TO_PT,
-        mb.x1 + right_mm * MM_TO_PT,
-        mb.y1 + top_mm * MM_TO_PT,
+        cb.x0 - left_mm * MM_TO_PT,
+        y0 - bottom_mm * MM_TO_PT,
+        cb.x1 + right_mm * MM_TO_PT,
+        y1 + top_mm * MM_TO_PT,
     )
     if new_rect.width < 10 or new_rect.height < 10:
         return False
@@ -2268,9 +2397,8 @@ def resize_pdf(path: str, size_name: str, fit_mode: str,
         out_doc = fitz.open()
         for i in range(len(doc)):
             _resize_page_into(out_doc, doc, i, tw, th, fit_mode)
-        stem = Path(path).stem
         safe_name = size_name.split()[0] if size_name != "Personalizado" else "custom"
-        out_path = DOWNLOADS / f"{stem}_{safe_name}.pdf"
+        out_path = _out_path(path, f"_{safe_name}")
         out_doc.save(str(out_path), deflate=True, garbage=4)
         out_doc.close()
         doc.close()
@@ -2290,8 +2418,7 @@ def adjust_margins_pdf(path: str, top_mm: float, bottom_mm: float,
         doc = fitz.open(path)
         for pg in doc:
             _apply_margins_to_page(pg, top_mm, bottom_mm, left_mm, right_mm)
-        stem = Path(path).stem
-        out_path = DOWNLOADS / f"{stem}_margenes.pdf"
+        out_path = _out_path(path, "_margenes")
         doc.save(str(out_path), deflate=True, garbage=4)
         doc.close()
         return str(out_path)
@@ -2319,8 +2446,7 @@ def n_up_pdf(path: str, cols: int, rows: int, size_name: str = "A4",
         out_doc = fitz.open()
         for start in range(0, len(doc), per_sheet):
             _nup_sheet_into(out_doc, doc, start, cols, rows, tw, th, gap, auto_rotate)
-        stem = Path(path).stem
-        out_path = DOWNLOADS / f"{stem}_{per_sheet}up.pdf"
+        out_path = _out_path(path, f"_{per_sheet}up")
         out_doc.save(str(out_path), deflate=True, garbage=4)
         out_doc.close()
         doc.close()

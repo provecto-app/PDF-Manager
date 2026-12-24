@@ -149,7 +149,9 @@ class HomePage(QWidget):
                "y para avisarte de versiones nuevas desde GitHub. Pulsa para el modo sin conexión."))
 
     def _toggle_offline(self):
-        net.set_offline(not net.is_offline())
+        if not net.set_offline(not net.is_offline()):
+            self.win.snack(tr("No se pudo guardar el ajuste: el modo sin conexión sigue como estaba."), "error")
+            return
         self._refresh_net_btn()
         if net.is_offline():
             self.update_bar.setVisible(False)

@@ -49,25 +49,13 @@ class OfflineError(NetError):
 
 
 # ── Modo sin conexión (en el mismo config.json que el idioma y el tema) ──
-def _config() -> dict:
-    try:
-        return json.loads(theme.CONFIG_PATH.read_text(encoding="utf-8"))
-    except Exception:
-        return {}
-
-
 def is_offline() -> bool:
-    return bool(_config().get("offline"))
+    return bool(theme.read_config().get("offline"))
 
 
-def set_offline(value: bool) -> None:
-    data = _config()
-    data["offline"] = bool(value)
-    try:
-        theme.CONFIG_PATH.parent.mkdir(parents=True, exist_ok=True)
-        theme.CONFIG_PATH.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
-    except OSError:
-        pass
+def set_offline(value: bool) -> bool:
+    """False si no se ha podido guardar: el modo sin conexión seguiría como estaba y hay que decirlo."""
+    return theme.update_config(offline=bool(value))
 
 
 # ── Comprobación de cada dirección ────────────────────────────────────────

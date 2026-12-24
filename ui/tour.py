@@ -3,8 +3,6 @@
 
 Sale solo la primera vez que se abre la app; «Saltar» lo cierra por ahora (volverá a salir al abrirla otra vez),
 «No mostrar más» y terminarlo lo dan por visto. El botón «?» de la barra lateral lo abre siempre."""
-import json
-
 from PySide6.QtCore import Qt, QEvent, QRect, QRectF, QTimer
 from PySide6.QtGui import QColor, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import QApplication, QFrame, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
@@ -21,25 +19,12 @@ _BUBBLE_W = 340
 
 
 # ── «Ya lo vio» (en el mismo config.json que el idioma y el tema) ─────────
-def _read_config() -> dict:
-    try:
-        return json.loads(theme.CONFIG_PATH.read_text(encoding="utf-8"))
-    except Exception:
-        return {}
-
-
 def is_done() -> bool:
-    return bool(_read_config().get(_CONFIG_KEY))
+    return bool(theme.read_config().get(_CONFIG_KEY))
 
 
 def mark_done() -> None:
-    try:
-        data = _read_config()
-        data[_CONFIG_KEY] = True
-        theme.CONFIG_PATH.parent.mkdir(parents=True, exist_ok=True)
-        theme.CONFIG_PATH.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
-    except Exception:
-        pass
+    theme.update_config(**{_CONFIG_KEY: True})
 
 
 # ── Pasos ─────────────────────────────────────────────────────────────────

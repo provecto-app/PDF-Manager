@@ -6,7 +6,6 @@ Sin dependencias de UI. Un workflow es una lista de pasos; cada paso es
 ejecutar]}. Cada paso toma un PDF y devuelve otro, así que se encadenan.
 """
 import json
-import os
 import uuid
 from pathlib import Path
 
@@ -194,7 +193,7 @@ def run_workflow(steps: list[dict], input_paths: list[str],
             paths = [c for c in current if c]
             if len(paths) < 2:
                 continue
-            dest = str(be.DOWNLOADS / f"{Path(paths[0]).stem}_Merged.pdf")
+            dest = str(userdirs.unique_path(be.DOWNLOADS / f"{Path(paths[0]).stem}_Merged.pdf"))
             be.merge_pdfs(paths, dest)
             for c in paths:
                 _discard(c, created, originals)
@@ -206,7 +205,10 @@ def run_workflow(steps: list[dict], input_paths: list[str],
             if not c:
                 nxt.append(None)
                 continue
-            out, warn = _run_step(step, c, values.get(si, {}))
+            try:
+                out, warn = _run_step(step, c, values.get(si, {}))
+            except Exception:                      # se cuenta como fallo de ese paso y se sigue con los demás archivos
+                out, warn = None, None
             name = names.get(c, Path(c).name)
             if out:
                 created.add(out)

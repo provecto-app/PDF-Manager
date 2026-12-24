@@ -1,8 +1,7 @@
 # -*- coding: utf-8 -*-
 """Paleta de marca Provecto (modo oscuro y modo claro) y hoja de estilos QSS global."""
 import json
-import os
-from pathlib import Path
+import threading
 import userdirs
 
 FONT_FAMILY = "Segoe UI, Inter, Arial, sans-serif"
@@ -41,32 +40,42 @@ PALETTES = {
 }
 
 
-def load_mode() -> str:
+_CONFIG_LOCK = threading.Lock()
+
+
+def read_config() -> dict:
+    """config.json (tema, idioma, modo sin conexión…); {} si todavía no existe o está dañado."""
     try:
         data = json.loads(CONFIG_PATH.read_text(encoding="utf-8"))
-        mode = data.get("theme")
-        if mode in PALETTES:
-            return mode
-    except Exception:
-        pass
-    return "dark"
+        return data if isinstance(data, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def update_config(**values) -> bool:
+    """Cambia solo esos ajustes y deja los demás como estaban. Se escribe en un archivo aparte y se cambia de golpe:
+    si el programa se cierra a mitad, no se pierde la configuración."""
+    with _CONFIG_LOCK:
+        data = read_config()
+        data.update(values)
+        try:
+            CONFIG_PATH.parent.mkdir(parents=True, exist_ok=True)
+            tmp = CONFIG_PATH.with_name(CONFIG_PATH.name + ".tmp")
+            tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+            tmp.replace(CONFIG_PATH)
+            return True
+        except OSError:
+            return False
+
+
+def load_mode() -> str:
+    mode = read_config().get("theme")
+    return mode if mode in PALETTES else "dark"
 
 
 def save_mode(mode: str) -> None:
-    if mode not in PALETTES:
-        return
-    try:
-        CONFIG_PATH.parent.mkdir(parents=True, exist_ok=True)
-        data = {}
-        if CONFIG_PATH.is_file():
-            try:
-                data = json.loads(CONFIG_PATH.read_text(encoding="utf-8"))
-            except Exception:
-                data = {}
-        data["theme"] = mode
-        CONFIG_PATH.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
-    except Exception:
-        pass
+    if mode in PALETTES:
+        update_config(theme=mode)
 
 
 def other_mode(mode: str) -> str:
