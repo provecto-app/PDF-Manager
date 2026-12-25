@@ -2,13 +2,15 @@
 """Paleta de marca Provecto (modo oscuro y modo claro) y hoja de estilos QSS global."""
 import json
 import threading
+from typing import Any
+
 import userdirs
 
 FONT_FAMILY = "Segoe UI, Inter, Arial, sans-serif"
 
 CONFIG_PATH = userdirs.data_dir() / "config.json"
 
-PALETTES = {
+PALETTES: dict[str, dict[str, Any]] = {
     "dark": dict(
         BG="#15170F", BG_GRAD_TOP="#181B10", BG_GRAD_BOTTOM="#0F110A",
         SURFACE="#262A1C", SURFACE_2="#333823", SURFACE_3="#454A30",

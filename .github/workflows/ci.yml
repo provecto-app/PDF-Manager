@@ -1,0 +1,57 @@
+# Comprueba cada cambio que se sube: pruebas en Windows y Linux, y tipos con mypy.
+name: Pruebas
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  PYTHON_VERSION: "3.13"
+  QT_QPA_PLATFORM: offscreen
+
+jobs:
+  pruebas:
+    name: Pruebas (${{ matrix.os }})
+    strategy:
+      matrix:
+        os: [windows-2022, ubuntu-22.04]      # en Linux no están las fuentes de Windows: hay que probar los dos casos
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+
+      - name: Bibliotecas de sistema para Qt
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libegl1 libgl1 libxkbcommon-x11-0 libdbus-1-3 libfontconfig1
+
+      - run: pip install -r requirements.txt pytest
+
+      - run: python -m pytest -q tests
+
+      - name: Autotest
+        shell: bash
+        run: |
+          r=0; python PDF.py --selftest selftest.txt || r=$?
+          cat selftest.txt; exit $r
+
+  tipos:
+    name: Tipos (mypy)
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - run: pip install mypy==2.5.0 types-requests types-openpyxl
+
+      - run: mypy .
