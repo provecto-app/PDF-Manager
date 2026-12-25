@@ -1,63 +1,56 @@
-# PDF Manager by Provecto
+# PDF Manager
 
-Aplicación de escritorio para trabajar con PDF sin subir nada a internet: unir, dividir,
-organizar, editar, comparar, comprimir, proteger, marca de agua, numerar páginas, OCR,
-conversión desde/hacia PDF, verificación de firmas y más. Interfaz en español, inglés y portugués,
-con modo claro y oscuro.
+**Todo lo que necesitas hacer con un PDF, en tu ordenador y sin subirlo a internet.** Gratis y de código abierto,
+en español, inglés y portugués.
 
-Más información: <https://provecto.app>
+### ⬇️ [Descargar en Microsoft Store](https://apps.microsoft.com/detail/9PJ523QDN0TP) (Windows 10 y 11)
 
-## Ejecutar desde el código
+Sin la Store: [Windows](https://github.com/provecto-app/PDF-Manager/releases/latest/download/PDFManager-Windows.exe) ·
+[Mac con Apple Silicon](https://github.com/provecto-app/PDF-Manager/releases/latest/download/PDFManager-macOS-AppleSilicon.dmg) ·
+[Mac con Intel](https://github.com/provecto-app/PDF-Manager/releases/latest/download/PDFManager-macOS-Intel.dmg) ·
+[Linux](https://github.com/provecto-app/PDF-Manager/releases/latest/download/PDFManager-Linux.AppImage)
+([cómo abrirlo en Mac y Linux](#mac-y-linux))
 
-Requiere Python 3.12 o superior.
+> **Censurar:** la versión 1.1.1 corrige un fallo importante en documentos escaneados. Ya está en la Microsoft Store.
+> En las descargas directas hay que comprobar que la versión sea la 1.1.1 o posterior
+> ([versiones publicadas](https://github.com/provecto-app/PDF-Manager/releases)).
 
-```bash
-pip install -r requirements.txt
-python PDF.py
-```
+![Pantalla de inicio con tres documentos cargados y el menú de herramientas](docs/img/inicio.png)
 
-## Crear el ejecutable de Windows
+## Qué hace
 
-```bash
-pip install pyinstaller
-pyinstaller PDF.spec --noconfirm
-```
+- **Unir, dividir y organizar:** junta archivos, sepáralos, y ordena, gira o elimina páginas arrastrándolas.
+- **Editar:** haz clic sobre un texto y cámbialo en la propia página. También firmas, sellos, notas, imágenes y formularios.
+- **Censurar:** elimina el texto y la imagen de debajo de la barra negra, no solo los tapa.
+- **Reconocer texto (OCR):** convierte escaneos y fotos en PDF en los que se puede buscar y copiar.
+- **Convertir:** de imágenes, texto, HTML y Office a PDF, y de PDF a Word, imágenes, texto o HTML. Para Office hace falta LibreOffice.
+- **Comparar:** muestra qué ha cambiado entre dos versiones de un documento.
+- **Proteger y comprobar:** contraseñas, permisos, metadatos y verificación de firmas digitales.
+- **Dar formato:** comprimir, marca de agua, numeración, márgenes, varias páginas por hoja y modo oscuro.
+- **Flujos de trabajo:** guarda una serie de pasos y repítela con un clic.
 
-El resultado queda en `dist/PDFManager/`. Para comprobar que el ejecutable trae todo lo que necesita (OCR, PDF a
-Word, verificación de firmas…): `dist/PDFManager/PDFManager --selftest informe.txt`.
-
-Para el instalador de Windows (Inno Setup), ver [`installer.iss`](installer.iss). Para publicar en la
-**Microsoft Store** (paquete MSIX), ver [`msix/README.md`](msix/README.md).
-
-## Linux y macOS
-
-El mismo `PDF.spec` sirve para Linux y macOS, pero cada versión se crea en su propio sistema. Lo hace GitHub
-Actions ([`.github/workflows/build.yml`](.github/workflows/build.yml)), gratis en un repositorio público:
-
-- **A mano:** pestaña *Actions* → *Instaladores* → *Run workflow*. Los archivos quedan en *Artifacts*.
-- **Al publicar una versión:** `git tag v1.1.1 && git push origin v1.1.1` crea la *Release* con los archivos, incluido el instalador de Windows. Las notas salen de `packaging/notas/<versión>.md`. El número de versión se cambia en `appinfo.py` y en `installer.iss`.
-- **Microsoft Store:** el mismo trabajo deja en *Artifacts* → `microsoft-store` el `.msix` sin firmar que se sube a Partner Center.
-
-Enlaces que apuntan siempre a la última versión, bajo `https://github.com/provecto-app/PDF-Manager/releases/latest/download/`:
-`PDFManager-Windows.exe`, `PDFManager-macOS-AppleSilicon.dmg`, `PDFManager-macOS-Intel.dmg` y `PDFManager-Linux.AppImage`.
-
-Se generan:
-
-| Sistema | Archivo |
+| Editar sobre la página | Comparar dos versiones |
 |---|---|
-| Linux x86_64 | `PDFManager-<versión>-x86_64.AppImage` (y un `.tar.gz` con la carpeta) |
-| macOS Apple Silicon | `PDFManager-<versión>-macos-arm64.dmg` |
-| macOS Intel | `PDFManager-<versión>-macos-x86_64.dmg` |
+| ![Editor visual con una factura inventada](docs/img/editar.png) | ![Comparación de dos facturas inventadas con las diferencias marcadas](docs/img/comparar.png) |
+
+![Marca de agua con vista previa](docs/img/herramientas.png)
+
+*Los documentos de las capturas son inventados.*
+
+## In English
+
+PDF Manager is a free, open-source desktop app to merge, split, edit, redact, OCR, compare, convert and protect PDF
+files. Everything runs on your computer: your documents are never uploaded. The interface is available in English,
+Spanish and Portuguese. [Get it from the Microsoft Store](https://apps.microsoft.com/detail/9PJ523QDN0TP) or download it from the
+[releases page](https://github.com/provecto-app/PDF-Manager/releases/latest).
+
+## Mac y Linux
 
 **Linux:** dar permiso de ejecución al AppImage (`chmod +x PDFManager-*.AppImage`) y abrirlo.
 
 **macOS** (14 o posterior): la app no está firmada por Apple (eso requiere una cuenta de pago), así que la primera vez macOS no la
 deja abrir. Se arrastra a *Aplicaciones*, se intenta abrir una vez y, en *Ajustes del Sistema → Privacidad y
 seguridad*, se pulsa **«Abrir igualmente»**. Después ya se abre normalmente.
-
-En los tres sistemas la configuración, las firmas y los idiomas de OCR descargados se guardan en la carpeta del
-usuario: `%APPDATA%\PDFManager` (Windows), `~/Library/Application Support/PDFManager` (macOS) y
-`~/.config/PDFManager` (Linux).
 
 ## Conexiones a internet
 
@@ -76,9 +69,30 @@ redirección, limita el tamaño de lo que descarga y solo deja ir a estos servid
 No se envía ningún dato personal: solo `PDFManager/<versión>` como identificación. Con el **modo sin conexión**
 (el globo de la barra lateral) la aplicación no se conecta a nada.
 
+## Desarrollo
+
+[![Pruebas](https://github.com/provecto-app/PDF-Manager/actions/workflows/ci.yml/badge.svg)](https://github.com/provecto-app/PDF-Manager/actions/workflows/ci.yml)
+
+Python 3.12 o superior y PySide6. En cada cambio se pasan las pruebas en Windows y Linux y la revisión de tipos con `mypy`.
+
+```bash
+pip install -r requirements.txt
+python PDF.py
+```
+
+| Carpeta | Contenido |
+|---|---|
+| `backend/` | Editor, censura, organización de páginas, tamaños y metadatos |
+| `pdf_tools/` | Herramientas de archivo completo: OCR, conversión, seguridad, marca de agua, comparación |
+| `ui/` y `pdf_qt.py` | Interfaz |
+| `i18n/` | Textos en inglés y portugués |
+| `tests/` | Pruebas |
+
+Cómo crear los instaladores y publicar una versión: [docs/DESARROLLO.md](docs/DESARROLLO.md).
+
 ## Licencia
 
-Copyright (C) 2026 Provecto.
+Copyright (C) 2026 [Provecto](https://provecto.app).
 
 Este programa es software libre: puedes redistribuirlo y/o modificarlo bajo los términos de la
 **GNU Affero General Public License v3.0** (ver [LICENSE](LICENSE)). Se distribuye sin ninguna
