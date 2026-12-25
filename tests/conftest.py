@@ -21,5 +21,6 @@ def out(tmp_path, monkeypatch):
     folder = tmp_path / "Descargas"
     folder.mkdir()
     monkeypatch.setattr(backend, "DOWNLOADS", folder)
-    monkeypatch.setattr(pdf_tools, "DOWNLOADS", folder)
+    monkeypatch.setattr(backend.common, "DOWNLOADS", folder)
+    monkeypatch.setattr(pdf_tools.common, "DOWNLOADS", folder)
     return folder

@@ -33,7 +33,9 @@ def seen(page, needle):
 @pytest.fixture(params=["con fuentes de Windows", "sin ellas"])
 def fonts(request, monkeypatch):
     if request.param == "sin ellas":
-        monkeypatch.setattr(pt, "_wm_font", lambda: None)
+        for module in (pt, pt.stamps, pt.from_pdf, pt.ocr):
+            if hasattr(module, "_wm_font"):
+                monkeypatch.setattr(module, "_wm_font", lambda: None)
 
 
 @pytest.mark.parametrize("rotation", [0, 90, 180, 270])

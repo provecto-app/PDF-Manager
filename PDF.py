@@ -46,7 +46,7 @@ def _selftest(report_path: str) -> int:
         import fitz
         import pdf_tools as ptl
         tmp = tempfile.mkdtemp(prefix="selftest_")
-        ptl.DOWNLOADS = __import__("pathlib").Path(tmp)   # no escribir en las Descargas del usuario
+        ptl.common.DOWNLOADS = __import__("pathlib").Path(tmp)   # no escribir en las Descargas del usuario
         src = os.path.join(tmp, "t.pdf")
         d = fitz.open()
         d.new_page().insert_text((72, 100), "Prueba de paquete")

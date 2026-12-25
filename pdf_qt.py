@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """
 PDF Manager by Provecto (PySide6)
-Ventana principal y arranque. Las pantallas viven en el paquete ui/; la lógica de PDF, en backend.py y pdf_tools.py.
+Ventana principal y arranque. Las pantallas viven en el paquete ui/; la lógica de PDF, en los paquetes backend/ y pdf_tools/.
 """
 import copy
 import shutil
